@@ -470,8 +470,9 @@ function SubPartyBotClone(self)
 	PCP_Command(".bot recruit like=" .. name)
 end
 
--- ".bot release" sends a random bot back to the pool and deletes a temporary
--- one. Never ".bot remove", which wipes a random bot's state and logs it out.
+-- ".bot release" logs a random bot out at once (it stays in the pool's
+-- rotation) and deletes a temporary one. Never ".bot remove", which also
+-- wipes a random bot's state.
 function SubPartyBotRemove(self)
 	local name = PCP_TargetGroupMember()
 	if name then
