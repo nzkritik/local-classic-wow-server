@@ -1,10 +1,10 @@
 ## Interface: 11200
 ## Title: |cffeda55fPartyBot|r Control Panel
-## Notes: PartyBot Control Panel for SoloCraft server.
+## Notes: PartyBot Control Panel, re-pointed at CMaNGOS playerbots chat commands.
 ## Notes-zhCN: PartyBot Control Panel for the SoloCraft server.
-## Author: Leontiesh (Edited by Solo for SoloCraft.org) (re-edited by pumpan)
+## Author: Leontiesh (Edited by Solo for SoloCraft.org) (re-edited by pumpan) (CMaNGOS playerbots port)
 ## DefaultState: Enabled
-## Version: 1.4.0
+## Version: 1.5.0
 ## SavedVariables: PCPButtonPosition
 
 PCP.lua

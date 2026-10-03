@@ -269,16 +269,91 @@ function CmdSUB()
 	if Cmds[CmdItr] == "druid" then CmdStackHide() CmdDruid:Show() end
 end
 
+------------------------------------------------------------------------
+-- CMaNGOS playerbots
+--
+-- The panel was written for the VMaNGOS `.partybot` GM command, which
+-- CMaNGOS does not have. Here every order is plain party or raid chat, which
+-- every bot in the group hears; a leading "@tank", "@heal", "@melee" or
+-- "@ranged" narrows it to one role. Orders that need two commands are sent
+-- as two messages, never chained with the bot command separator: a role
+-- filter only applies to the first command of a chain.
+
+function PCP_Print(msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cffeda55fPCP:|r " .. msg)
+end
+
+function PCP_Order(text)
+	local channel
+	if GetNumRaidMembers() > 0 then
+		channel = "RAID"
+	elseif GetNumPartyMembers() > 0 then
+		channel = "PARTY"
+	else
+		PCP_Print("you are not in a group with any bots")
+		return
+	end
+	SendChatMessage(text, channel)
+end
+
+-- Whisper the targeted group member. Returns its name, or nil (and says why)
+-- when the target is not another player in the group.
+function PCP_WhisperTarget(text)
+	local name = UnitName("target")
+	if not name or not UnitIsPlayer("target") or UnitIsUnit("target", "player")
+		or not (UnitInParty("target") or UnitInRaid("target")) then
+		PCP_Print("target a bot in your group first")
+		return nil
+	end
+	SendChatMessage(text, "WHISPER", nil, name)
+	return name
+end
+
+-- Stop/Pause and Start/Unpause pair the "passive" combat strategy with a
+-- movement order, so a stopped bot neither fights nor wanders off.
+local PCP_ROLE_FILTERS = { tank = "@tank ", heal = "@heal ", melee = "@melee ", range = "@ranged " }
+local PCP_MOVES = { come = "follow", move = "follow", stay = "stay" }
+
+PCP_ORDERS = {
+	attackstart = { "co -passive", "attack" },
+	attackstop = { "co +passive", "follow" },
+	pull = { "@tank pull" },
+	aoe = { "co ~aoe" },
+	spread = { "formation circle" },
+	spreadoff = { "formation near" },
+	["distance on"] = { "formation far" },
+	["distance off"] = { "formation near" },
+	["pause all"] = { "co +passive", "stay" },
+	["unpause all"] = { "co -passive", "follow" },
+}
+for verb, order in pairs(PCP_MOVES) do
+	PCP_ORDERS[verb] = { order }
+	for role, filter in pairs(PCP_ROLE_FILTERS) do
+		PCP_ORDERS[verb .. role] = { filter .. order }
+	end
+end
+
 function SetCommand(arg)
-		SendChatMessage(CMD_GENERAL .. arg);
+	local orders = PCP_ORDERS[arg]
+	if not orders then
+		PCP_Print("'" .. arg .. "' has no CMaNGOS playerbot equivalent yet")
+		return
+	end
+	for i = 1, table.getn(orders) do
+		PCP_Order(orders[i])
+	end
 end
 
 function SetPause()
-		SendChatMessage(CMD_GENERAL .. " pause ");
+	if PCP_WhisperTarget("co +passive") then
+		PCP_WhisperTarget("stay")
+	end
 end
 
 function SetUnpause()
-		SendChatMessage(CMD_GENERAL .. " unpause ");
+	if PCP_WhisperTarget("co -passive") then
+		PCP_WhisperTarget("follow")
+	end
 end
 
 AddMark = "ccmark"
@@ -310,20 +385,26 @@ function MarkSUB()
 	if Marks[MarkItr] == "focusmark" then MarkStackHide() focusmark:Show() end
 end
 
+-- Raid target icons: "rti <icon>" is the icon bots focus, "rti cc <icon>"
+-- the one they crowd-control. The bot defaults are skull and none.
+local PCP_RTI = { ccmark = "rti cc ", focusmark = "rti " }
+local PCP_RTI_DEFAULT = { ccmark = "none", focusmark = "skull" }
+
 function SetMark(self, arg)
-	SendChatMessage(CMD_GENERAL .. AddMark .. " " .. arg);
+	PCP_Order(PCP_RTI[AddMark] .. arg)
 end
 
 function ShowMark()
-	SendChatMessage(CMD_GENERAL .. AddMark);
+	PCP_Order("rti ?")
 end
 
 function ClearMark()
-	SendChatMessage(CMD_GENERAL .. "clear " .. AddMark);
+	PCP_Order(PCP_RTI[AddMark] .. PCP_RTI_DEFAULT[AddMark])
 end
 
 function ClearAllMark()
-	SendChatMessage(CMD_GENERAL .. "clear");
+	PCP_Order(PCP_RTI.focusmark .. PCP_RTI_DEFAULT.focusmark)
+	PCP_Order(PCP_RTI.ccmark .. PCP_RTI_DEFAULT.ccmark)
 end
 
 AddToggle = "aoe"
@@ -362,23 +443,29 @@ function ToggleSUB()
 end
 
 function SetToggle()
-	SendChatMessage(CMD_GENERAL .."toggle " .. AddToggle);
+	SetCommand(AddToggle)
 end
+
+-- Adding bots waits for the server's ".bot recruit" (phase 2 of the port).
+PCP_RECRUIT_PENDING = "adding bots needs the server's .bot recruit, which is not built yet. For now: .bot add <name>"
 
 function SubPartyBotClone(self)
-	SendChatMessage(CMD_PARTYBOT_CLONE);
+	PCP_Print(PCP_RECRUIT_PENDING)
 end
 
+-- "leave" makes the bot leave the group and carry on in the world: a random
+-- bot goes back to the pool. Never ".bot remove", which wipes a random bot's
+-- state and logs it out.
 function SubPartyBotRemove(self)
-	SendChatMessage(CMD_PARTYBOT_REMOVE);
+	PCP_WhisperTarget("leave")
 end
 
 function SubPartyBotMoveAll()
-	SendChatMessage(CMD_PARTYBOT_MAll);
+	PCP_Order("follow")
 end
 
 function SubPartyBotStayAll()
-	SendChatMessage(CMD_PARTYBOT_SAll);
+	PCP_Order("stay")
 end
 
 AddClass = "warrior"
@@ -1229,11 +1316,11 @@ function SetBGSUB()
 end
 
 function SubPartyBotAddAdvanced(self)
-	SendChatMessage(CMD_PARTYBOT_ADD .. AddClass .. " " .. AddRole .. " " .. AddGender);
+	PCP_Print(PCP_RECRUIT_PENDING)
 end
 
 function SubPartyBotAdd(self, arg)
-	SendChatMessage(CMD_PARTYBOT_ADD .. arg);
+	PCP_Print(PCP_RECRUIT_PENDING)
 end
 
 function Brackets()
