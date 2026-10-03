@@ -296,17 +296,30 @@ function PCP_Order(text)
 	SendChatMessage(text, channel)
 end
 
--- Whisper the targeted group member. Returns its name, or nil (and says why)
--- when the target is not another player in the group.
-function PCP_WhisperTarget(text)
+-- The targeted group member's name, or nil (and says why) when the target is
+-- not another player in the group.
+function PCP_TargetGroupMember()
 	local name = UnitName("target")
 	if not name or not UnitIsPlayer("target") or UnitIsUnit("target", "player")
 		or not (UnitInParty("target") or UnitInRaid("target")) then
 		PCP_Print("target a bot in your group first")
 		return nil
 	end
-	SendChatMessage(text, "WHISPER", nil, name)
 	return name
+end
+
+-- Whisper the targeted group member. Returns its name, or nil.
+function PCP_WhisperTarget(text)
+	local name = PCP_TargetGroupMember()
+	if name then
+		SendChatMessage(text, "WHISPER", nil, name)
+	end
+	return name
+end
+
+-- A GM command; the server takes it from any chat channel.
+function PCP_Command(text)
+	SendChatMessage(text, "SAY")
 end
 
 -- Stop/Pause and Start/Unpause pair the "passive" combat strategy with a
@@ -446,18 +459,24 @@ function SetToggle()
 	SetCommand(AddToggle)
 end
 
--- Adding bots waits for the server's ".bot recruit" (phase 2 of the port).
-PCP_RECRUIT_PENDING = "adding bots needs the server's .bot recruit, which is not built yet. For now: .bot add <name>"
-
+-- Clone: a bot with the targeted player's class and role. The target may be
+-- a bot or a real player, in the group or not.
 function SubPartyBotClone(self)
-	PCP_Print(PCP_RECRUIT_PENDING)
+	local name = UnitName("target")
+	if not name or not UnitIsPlayer("target") then
+		PCP_Print("target a player to clone")
+		return
+	end
+	PCP_Command(".bot recruit like=" .. name)
 end
 
--- "leave" makes the bot leave the group and carry on in the world: a random
--- bot goes back to the pool. Never ".bot remove", which wipes a random bot's
--- state and logs it out.
+-- ".bot release" sends a random bot back to the pool and deletes a temporary
+-- one. Never ".bot remove", which wipes a random bot's state and logs it out.
 function SubPartyBotRemove(self)
-	PCP_WhisperTarget("leave")
+	local name = PCP_TargetGroupMember()
+	if name then
+		PCP_Command(".bot release " .. name)
+	end
 end
 
 function SubPartyBotMoveAll()
@@ -1315,12 +1334,14 @@ function SetBGSUB()
 	if BGS[BGItr] == "alterac" then BGStackHide() alterac:Show() end
 end
 
+-- ".bot recruit" takes a free pool bot of the role near your level, or makes
+-- a temporary one. Gender can't be chosen for a recruit and is ignored.
 function SubPartyBotAddAdvanced(self)
-	PCP_Print(PCP_RECRUIT_PENDING)
+	PCP_Command(".bot recruit class=" .. AddClass .. " role=" .. AddRole)
 end
 
 function SubPartyBotAdd(self, arg)
-	PCP_Print(PCP_RECRUIT_PENDING)
+	PCP_Command(".bot recruit role=" .. arg)
 end
 
 function Brackets()
