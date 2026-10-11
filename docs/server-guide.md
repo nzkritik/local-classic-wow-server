@@ -313,8 +313,8 @@ The world server takes a couple of minutes to start while the bots log in.
   Equip/proc tooltip numbers and gives the Heart of the Realm its bark-armour
   effect. It is built from the client's own spell data, so it isn't shipped:
   `client/make_spell_patch.py` builds it (see
-  [Install step 6](#6-apply-the-customisations)). Every client that plays here
-  needs it; without it only the tooltip numbers are wrong.
+  [install step 6](#6-configure-and-build-the-client-patch)). Every client
+  that plays here needs it; without it only the tooltip numbers are wrong.
 - **Other machines:** the realm starts out advertising `127.0.0.1`, which only
   works on the server itself. To let other computers in, set the LAN address
   in the `realmlist` table and allow ports 3724 and 8085 through the
@@ -334,14 +334,17 @@ minutes on 24 threads, and generating the movement maps takes hours.
 
 ### What you need
 
-- **Linux** with `git`, `cmake`, `gcc`/`g++`, Boost, OpenSSL, zlib and the
-  MariaDB client library (`mariadb-libs` on Arch).
-- **MariaDB**: a system install, or a portable copy unpacked into
-  `server/Database/mariadb`, which the scripts here look for first.
+- **Linux** with `git`, `cmake`, `gcc`/`g++`, Boost, OpenSSL, zlib, curl and
+  the MariaDB client library (`mariadb-libs` on Arch).
+- **MariaDB**: `tools/get-mariadb.sh` fetches a portable copy (step 4), or use
+  a system install.
 - A **World of Warcraft 1.12.1 (build 5875)** client. It isn't included, and
   you need one both to play and to extract the game data.
 - About **8 GB** of disk on top of the client: about 2.7 GB of extracted map
   data, the databases, and the build.
+
+Or skip building: the release packages on GitHub hold ready-built servers for
+Linux and Windows, with their own README.
 
 ### Layout
 
@@ -353,7 +356,9 @@ local-classic-wow-server/
   sql/           this realm's database changes and apply.sh
   config/        this realm's settings and apply-config.sh
   client/        the client patch builder
+  tools/         MariaDB, database setup and data extraction scripts
   patches/       the core changes as patch files, for other CMaNGOS checkouts
+  packaging/     release packages
   build/         the build (git-ignored)
   server/        install prefix: bin/, etc/, Database/ (git-ignored)
 ```
@@ -363,7 +368,7 @@ local-classic-wow-server/
 ```bash
 git clone --recurse-submodules https://github.com/nzkritik/local-classic-wow-server.git
 cd local-classic-wow-server
-ln -s ../../../playerbots core/src/modules/PlayerBots
+mkdir -p core/src/modules && ln -s ../../../playerbots core/src/modules/PlayerBots
 ```
 
 The link puts PlayerBots where the core and the world-database installer
@@ -374,7 +379,7 @@ change there.
 
 ```bash
 cmake -S core -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/server" \
-  -DBUILD_PLAYERBOTS=ON -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PWD/playerbots" \
+  -DBUILD_PLAYERBOTS=ON -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PWD/core/src/modules/PlayerBots" \
   -DBUILD_AHBOT=ON -DBUILD_SCRIPTDEV=ON -DBUILD_EXTRACTORS=ON -DBUILD_METRICS=ON -DPCH=ON
 make -C build -j"$(nproc)" && make -C build install
 ```
@@ -386,64 +391,62 @@ the world server stopped.
 
 ### 3. Extract the game data
 
-The server needs map, collision and pathing data taken from the client. Copy
-the tools from `server/bin/tools/` into the client folder and run the
-extractor there:
-
 ```bash
-cp server/bin/tools/* /path/to/WoW/
-cd /path/to/WoW && ./ExtractResources.sh   # answer its prompts; movement maps take hours
+tools/extract-data.sh /path/to/WoW
 ```
 
-Move the results (`dbc`, `maps`, `vmaps`, `mmaps`, `Cameras`) into
-`server/bin/`, then delete the copied tools from the client folder. This data
-is Blizzard's: keep it out of git and don't share it.
+It runs the extractors from `server/bin/tools` against your client and moves
+`dbc`, `maps`, `vmaps`, `mmaps` and `Cameras` into `server/bin/`. Nothing is
+written into the client folder. The movement maps take hours, and the world
+server won't start without them. This data is
+Blizzard's: keep it out of git and don't share it.
 
-### 4. Create the databases
-
-Start MariaDB, then install the stock world database from the `world-db`
-submodule:
+### 4. MariaDB
 
 ```bash
-cd world-db
-./InstallFullDB.sh      # the first run writes InstallFullDB.config, then exits
+tools/get-mariadb.sh        # once: download, check, create an empty database
+tools/mariadb.sh start      # leave it running; Ctrl+C stops it
 ```
 
-Edit `InstallFullDB.config`: the database names `classicmangos`,
-`classicrealmd`, `classiccharacters` and `classiclogs`, user `mangos`,
-`CORE_PATH` set to the full path of `core/`, and `LOCALES`, `AHBOT` and
-`PLAYERBOTS_DB` set to `YES`. Run `./InstallFullDB.sh` again. It asks for
-the MariaDB root login to create the databases and the `mangos` user, then
-installs everything.
+The portable MariaDB lives in `server/Database/mariadb` and listens on
+127.0.0.1:3306 only, with root password `mangos`. No OS root access is
+needed. With a system MariaDB instead, skip this step and give step 5 your
+root password in `DB_ROOT_PWD`.
 
-### 5. Configure
+### 5. Create the databases
 
 ```bash
-config/apply-config.sh          # writes server/etc/*.conf
+tools/setup-db.sh
 ```
 
-It makes each `.conf` from its `.conf.dist` and sets this realm's values from
-`config/*.overrides` (see [Settings](#settings)). The database settings in the
-`.dist` files already match the names above. Without an `aiplayerbot.conf`,
-the playerbot module switches itself off.
+It writes `world-db/InstallFullDB.config` (the database names
+`classicmangos`, `classicrealmd`, `classiccharacters`, `classiclogs`, user
+`mangos`, locales, AH bot and playerbots tables), runs CMaNGOS's
+`InstallFullDB.sh`, and then applies this realm's changes with
+`sql/apply.sh`. It refuses to touch existing databases unless given
+`--replace`, which drops them, characters included.
 
-### 6. Apply the customisations
-
-With MariaDB running:
+### 6. Configure and build the client patch
 
 ```bash
-sql/apply.sh
+config/apply-config.sh                              # writes server/etc/*.conf
 client/make_spell_patch.py --install /path/to/WoW   # needs server/bin/dbc and StormLib
 ```
 
-`apply.sh` logs in as `mangos` / `mangos` with the portable MariaDB client in
-`server/Database/mariadb`, or `mariadb` from PATH. Set `MARIADB`, `DB_USER`
-and `MYSQL_PWD` to change that, and put a non-default socket or host in
-`~/.my.cnf`.
+`apply-config.sh` makes each `.conf` from its `.conf.dist` and sets this
+realm's values from `config/*.overrides` (see [Settings](#settings)). The
+database settings in the `.dist` files already match the names above. Without
+an `aiplayerbot.conf`, the playerbot module switches itself off.
+
+`make_spell_patch.py` builds `patch-3.MPQ` (see [The client](#the-client))
+and copies it into the client's `Data` folder. The scripts that use the
+database connect to 127.0.0.1:3306 as `mangos` / `mangos`; set `DB_HOST`,
+`DB_PORT`, `DB_USER`, `MYSQL_PWD` or `MARIADB` (the client program) to change
+that.
 
 ### 7. Accounts and first start
 
-Start **MariaDB**, then **realmd**, then **mangosd**. Run both servers from
+With **MariaDB** running, start **realmd**, then **mangosd**, from
 `server/bin`:
 
 ```bash
@@ -531,8 +534,8 @@ wowadmin/run-tmux.sh -c ~/.config/wowadmin/classic.toml down    # stop all, clos
 
 ### By hand
 
-Start the database, then run `realmd` and `mangosd` **from `server/bin`**,
-since they find their configs at `../etc/`.
+Start the database (`tools/mariadb.sh start`), then run `realmd` and
+`mangosd` **from `server/bin`**, since they find their configs at `../etc/`.
 
 ### Accounts
 

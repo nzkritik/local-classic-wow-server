@@ -5,8 +5,9 @@
 #   ./apply.sh 010_city_vendors             apply one (".sql" optional)
 #   ./apply.sh --reverse 010_city_vendors   run its reverse script
 #
-# Connects as $DB_USER (default mangos) with $MYSQL_PWD (default mangos, the
-# CMaNGOS installer's stock password); host and socket come from ~/.my.cnf.
+# Connects to $DB_HOST:$DB_PORT (default 127.0.0.1:3306, where the server
+# configs look too) as $DB_USER (default mangos) with $MYSQL_PWD (default
+# mangos, the CMaNGOS installer's stock password).
 #
 # Each script names its database on its first line ("-- db: classicmangos")
 # and must be idempotent — delete its own id range, then insert — so running
@@ -19,6 +20,8 @@ cd "$(dirname "$(readlink -f "$0")")"
 # (tools/get-mariadb), else whichever mariadb is on PATH.
 CLIENT=${MARIADB:-../server/Database/mariadb/bin/mariadb}
 [ -x "$CLIENT" ] || CLIENT=mariadb
+DB_HOST=${DB_HOST:-127.0.0.1}
+DB_PORT=${DB_PORT:-3306}
 DB_USER=${DB_USER:-mangos}
 export MYSQL_PWD=${MYSQL_PWD:-mangos}
 
@@ -34,7 +37,7 @@ run() {
         exit 1
     fi
     echo "-> $file ($db)"
-    "$CLIENT" -u "$DB_USER" "$db" < "$file"
+    "$CLIENT" -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$db" < "$file"
 }
 
 reverse=0

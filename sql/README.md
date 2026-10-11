@@ -31,9 +31,9 @@ scratch; after a reinstall, `./apply.sh` puts everything back.
 ```
 
 It uses `$MARIADB`, else the portable client in
-`../server/Database/mariadb/bin/`, else `mariadb` from PATH, and logs in as
-`mangos` (`DB_USER`, `MYSQL_PWD` to change that) over the socket or host set
-in `~/.my.cnf`. Restart the world server afterwards —
+`../server/Database/mariadb/bin/`, else `mariadb` from PATH, and logs in to
+127.0.0.1:3306 as `mangos` / `mangos` (`DB_HOST`, `DB_PORT`, `DB_USER` and
+`MYSQL_PWD` change that). Restart the world server afterwards —
 templates, vendors and gossip menus load at startup.
 
 ## Reserved ID ranges

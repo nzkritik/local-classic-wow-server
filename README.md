@@ -39,25 +39,35 @@ the server needs. This project is not affiliated with Blizzard Entertainment.
 | `client/` | Builds the client patch (`patch-3.MPQ`) from your own client data; addon notes |
 | `patches/` | The core commits as patch files, for applying to another CMaNGOS checkout |
 | `docs/` | Realm guide, playerbots guide, item mechanics, teleport gazetteer |
-| `tools/` | Repository checks |
+| `tools/` | Portable MariaDB, database setup, game-data extraction, repository checks |
+| `packaging/` | Release packages for Linux and Windows (no game data) |
 
 ## Quick start (Linux)
 
 ```bash
 git clone --recurse-submodules https://github.com/nzkritik/local-classic-wow-server.git
 cd local-classic-wow-server
-ln -s ../../../playerbots core/src/modules/PlayerBots
+mkdir -p core/src/modules && ln -s ../../../playerbots core/src/modules/PlayerBots
 
 cmake -S core -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/server" \
-  -DBUILD_PLAYERBOTS=ON -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PWD/playerbots" \
+  -DBUILD_PLAYERBOTS=ON -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PWD/core/src/modules/PlayerBots" \
   -DBUILD_AHBOT=ON -DBUILD_SCRIPTDEV=ON -DBUILD_EXTRACTORS=ON -DBUILD_METRICS=ON -DPCH=ON
 make -C build -j"$(nproc)" && make -C build install
 ```
 
-Then extract the game data from your client, install the world database from
-`world-db/`, and run `config/apply-config.sh` and `sql/apply.sh`. The
-[realm guide](docs/server-guide.md#installing-on-a-new-machine) walks through
-each step.
+Then:
+
+```bash
+tools/extract-data.sh /path/to/WoW   # your client's data into server/bin (hours)
+tools/get-mariadb.sh                 # portable MariaDB, SHA-256 checked
+tools/mariadb.sh start               # in its own terminal
+tools/setup-db.sh                    # world database + this realm's changes
+config/apply-config.sh               # server/etc/*.conf
+```
+
+The [realm guide](docs/server-guide.md#installing-on-a-new-machine) walks
+through each step. Prefer not to build? Each GitHub release has ready-made
+Linux and Windows packages (see [packaging](packaging/README.md)).
 
 ## Related projects
 

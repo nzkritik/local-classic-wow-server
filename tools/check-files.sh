@@ -22,6 +22,7 @@ while IFS= read -r -d '' f; do
             echo "refused: $f (Blizzard client data)"; bad=1 ;;
         dbc/*|*/dbc/*|maps/*|*/maps/*|vmaps/*|*/vmaps/*|mmaps/*|*/mmaps/*|cameras/*|*/cameras/*|warden_modules/*|*/warden_modules/*)
             echo "refused: $f (extracted client data folder)"; bad=1 ;;
+        */my-template.ini) ;;                   # the Windows package's MariaDB template
         *.conf|*.cnf|*.ini|*.wtf)
             echo "refused: $f (a live config; commit settings to config/*.overrides)"; bad=1 ;;
     esac

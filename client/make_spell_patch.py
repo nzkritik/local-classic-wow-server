@@ -93,7 +93,9 @@ def query_scaled_spells() -> dict[int, tuple[tuple, tuple, tuple, tuple]]:
     for table, script in (("custom_spell_scale_backup", "075_equip_spells"),
                           ("custom_proc_scale_backup", "085_proc_spells")):
         sql = f"SELECT {cols} FROM {table} b JOIN spell_template s ON s.Id = b.Id"
-        r = subprocess.run([MARIADB, "-u", os.environ.get("DB_USER", "mangos"), "-B", "-N",
+        r = subprocess.run([MARIADB, "-h", os.environ.get("DB_HOST", "127.0.0.1"),
+                            "-P", os.environ.get("DB_PORT", "3306"),
+                            "-u", os.environ.get("DB_USER", "mangos"), "-B", "-N",
                             "classicmangos", "-e", sql],
                            capture_output=True, text=True,
                            env=dict(os.environ, MYSQL_PWD=os.environ.get("MYSQL_PWD", "mangos")))

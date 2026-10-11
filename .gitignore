@@ -27,3 +27,9 @@ warden_modules/
 *.cnf
 cache/
 out/
+
+# Packaging output
+/dist/
+/build-win/
+/build-win.log
+/build-portable/

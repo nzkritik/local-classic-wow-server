@@ -4,7 +4,7 @@ This repository mixes two licences. Each file is under exactly one:
 
 | Part | Licence | Why |
 | --- | --- | --- |
-| `sql/`, `config/`, `client/`, `docs/`, the scripts and READMEs at every level | **MIT** (`LICENSE`) | Written for this project. The SQL runs against the GPL world database but contains none of its code; `config/*.overrides` are setting names and values only |
+| `sql/`, `config/`, `client/`, `docs/`, `tools/`, `packaging/`, the READMEs at every level | **MIT** (`LICENSE`) | Written for this project. The SQL runs against the GPL world database but contains none of its code; `config/*.overrides` are setting names and values only |
 | `patches/` | **GPL-2.0-or-later** (`LICENSES/GPL-2.0.txt`) | Changes to the CMaNGOS core |
 | `core/` (submodule, `nzkritik/mangos-classic`) | **GPL-2.0-or-later** | CMaNGOS Classic with this realm's commits |
 | `playerbots/` (submodule, `nzkritik/playerbots`) | As upstream CMaNGOS PlayerBots (no licence declared upstream) | Upstream PlayerBots with this realm's commits. Files written from scratch for this realm, such as `playerbot/PlayerbotRecruit.cpp`, carry an MIT header |
@@ -14,6 +14,11 @@ This repository mixes two licences. Each file is under exactly one:
 the GPL with the exact source: each release tag pins the submodules it was
 built from. MIT code may be combined into a GPL program, so the MIT parts stay
 MIT on their own and are covered by the GPL as part of the binary.
+
+**Release packages** also carry OpenSSL (Apache-2.0), the MySQL client
+library (GPL-2.0 with the FOSS exception) and statically linked Boost
+(BSL-1.0); their texts are in `LICENSES/` and go into every package. MariaDB
+itself is never shipped: the packages download it from mariadb.org.
 
 **Not included, ever:** the World of Warcraft client and anything extracted
 or built from it (`*.MPQ` including this realm's `patch-3.MPQ`, `dbc`, `maps`,
