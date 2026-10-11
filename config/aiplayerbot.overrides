@@ -1,0 +1,5 @@
+# Settings this realm changes in aiplayerbot.conf (see mangosd.overrides).
+
+AiPlayerbot.MinRandomBots = 800
+AiPlayerbot.MaxRandomBots = 800
+AiPlayerbot.PerfMonEnabled = 0

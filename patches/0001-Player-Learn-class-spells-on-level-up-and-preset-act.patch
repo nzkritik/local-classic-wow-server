@@ -1,0 +1,138 @@
+From 8adf2332032dda9b745034f4a32f10a535d4a5c7 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Tue, 15 Sep 2026 21:40:08 +1200
+Subject: [PATCH 01/11] Player: Learn class spells on level-up and preset
+ action bars
+
+Two new-character conveniences, both off by default:
+
+- LearnSpellsOnLevelUp: on level-up, learn every class ability and rank
+  the class trainers teach up to the new level, plus class-quest spells,
+  via the stock Player::learnClassLevelSpells() (the routine the
+  playerbot factory uses). Talents and professions stay manual.
+- StartPlayerActionBars: extra action bars shown from the first login,
+  as the PLAYER_FIELD_BYTES byte-2 mask the client saves (15 = all four).
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+---
+ src/game/Entities/Player.cpp     |  9 +++++++++
+ src/game/World/World.cpp         |  2 ++
+ src/game/World/World.h           |  2 ++
+ src/mangosd/mangosd.conf.dist.in | 13 +++++++++++++
+ 4 files changed, 26 insertions(+)
+
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index 4d8e9160a..3db88ad39 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -825,6 +825,9 @@ bool Player::Create(uint32 guidlow, const std::string& name, uint8 race, uint8 c
+         SetUInt32Value(UNIT_FIELD_LEVEL, sWorld.getConfig(CONFIG_UINT32_START_PLAYER_LEVEL));
+ 
+     SetUInt32Value(PLAYER_FIELD_COINAGE, sWorld.getConfig(CONFIG_UINT32_START_PLAYER_MONEY));
++    // Extra action bars shown from the first login: the same bit mask the client
++    // saves through CMSG_SET_ACTIONBAR_TOGGLES, one bit per bar, 15 = all four.
++    SetByteValue(PLAYER_FIELD_BYTES, 2, uint8(sWorld.getConfig(CONFIG_UINT32_START_PLAYER_ACTION_BARS)));
+ 
+     // Played time
+     m_Last_tick = time(nullptr);
+@@ -2750,6 +2753,12 @@ void Player::GiveLevel(uint32 level)
+ 
+     InitTalentForLevel();
+ 
++    // LearnSpellsOnLevelUp: everything the class trainers teach up to this level,
++    // plus class-quest spells - the same routine the playerbot factory uses.
++    // After SetLevel so the level checks see the new level; talents stay manual.
++    if (sWorld.getConfig(CONFIG_BOOL_LEARN_SPELLS_ON_LEVELUP))
++        learnClassLevelSpells();
++
+     UpdateAllStats();
+ 
+     // set current level health and mana/energy to maximum after applying all mods.
+diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
+index e344c52c1..168ce1df8 100644
+--- a/src/game/World/World.cpp
++++ b/src/game/World/World.cpp
+@@ -551,6 +551,7 @@ void World::LoadConfigSettings(bool reload)
+     setConfigMinMax(CONFIG_UINT32_START_PLAYER_LEVEL, "StartPlayerLevel", 1, 1, getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL));
+ 
+     setConfigMinMax(CONFIG_UINT32_START_PLAYER_MONEY, "StartPlayerMoney", 0, 0, MAX_MONEY_AMOUNT);
++    setConfigMinMax(CONFIG_UINT32_START_PLAYER_ACTION_BARS, "StartPlayerActionBars", 0, 0, 15);
+ 
+     setConfig(CONFIG_UINT32_MAX_HONOR_POINTS, "MaxHonorPoints", 75000);
+ 
+@@ -651,6 +652,7 @@ void World::LoadConfigSettings(bool reload)
+     setConfig(CONFIG_BOOL_WEATHER, "ActivateWeather", true);
+ 
+     setConfig(CONFIG_BOOL_ALWAYS_MAX_SKILL_FOR_LEVEL, "AlwaysMaxSkillForLevel", false);
++    setConfig(CONFIG_BOOL_LEARN_SPELLS_ON_LEVELUP, "LearnSpellsOnLevelUp", false);
+ 
+     setConfig(CONFIG_UINT32_CHATFLOOD_MESSAGE_COUNT, "ChatFlood.MessageCount", 10);
+     setConfig(CONFIG_UINT32_CHATFLOOD_MESSAGE_DELAY, "ChatFlood.MessageDelay", 1);
+diff --git a/src/game/World/World.h b/src/game/World/World.h
+index 5d19b35cd..772e3490b 100644
+--- a/src/game/World/World.h
++++ b/src/game/World/World.h
+@@ -113,6 +113,7 @@ enum eConfigUInt32Values
+     CONFIG_UINT32_MAX_PLAYER_LEVEL,
+     CONFIG_UINT32_START_PLAYER_LEVEL,
+     CONFIG_UINT32_START_PLAYER_MONEY,
++    CONFIG_UINT32_START_PLAYER_ACTION_BARS,
+     CONFIG_UINT32_MAX_HONOR_POINTS,
+     CONFIG_UINT32_START_HONOR_POINTS,
+     CONFIG_UINT32_MIN_HONOR_KILLS,
+@@ -311,6 +312,7 @@ enum eConfigBoolValues
+     CONFIG_BOOL_GM_LOWER_SECURITY,
+     CONFIG_BOOL_GM_TICKETS_QUEUE_STATUS,
+     CONFIG_BOOL_ALWAYS_MAX_SKILL_FOR_LEVEL,
++    CONFIG_BOOL_LEARN_SPELLS_ON_LEVELUP,
+     CONFIG_BOOL_WEATHER,
+     CONFIG_BOOL_EVENT_ANNOUNCE,
+     CONFIG_BOOL_QUEST_IGNORE_RAID,
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 18013abb6..110974ecb 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -576,6 +576,11 @@ LogColors = ""
+ #        If you want to start with one silver, use for example 100 (100 copper = 1 silver)
+ #        Default: 0
+ #
++#    StartPlayerActionBars
++#        Extra action bars shown for new characters, as the bit mask the client's
++#        interface options save: 1, 2, 4, 8 = one bar each, 15 = all four
++#        Default: 0 (none)
++#
+ #    MaxHonorPoints
+ #        Max honor points that player can have.
+ #        Default: 75000
+@@ -628,6 +633,12 @@ LogColors = ""
+ #        Default: 0 (false)
+ #                 1 (true)
+ #
++#    LearnSpellsOnLevelUp
++#        On level-up, learn every class ability and rank the class trainers teach up to
++#        the new level, plus class-quest spells - no trainer visit. Talents and professions stay manual.
++#        Default: 0 (false)
++#                 1 (true)
++#
+ #    ActivateWeather
+ #        Activate weather system
+ #        Default: 1 (true)
+@@ -826,6 +837,7 @@ SkipCinematics = 0
+ MaxPlayerLevel = 60
+ StartPlayerLevel = 1
+ StartPlayerMoney = 0
++StartPlayerActionBars = 0
+ MaxHonorPoints = 75000
+ StartHonorPoints = 0
+ MinHonorKills = 15
+@@ -837,6 +849,7 @@ TaxiFlightChatFix = 0
+ LongFlightPathsPersistence = 0
+ AllFlightPaths = 0
+ AlwaysMaxSkillForLevel = 0
++LearnSpellsOnLevelUp = 0
+ ActivateWeather = 1
+ CastUnstuck = 1
+ MaxSpellCastsInChain = 20
+-- 
+2.55.0
+

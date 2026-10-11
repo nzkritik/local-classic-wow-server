@@ -1,0 +1,138 @@
+From 55cb8a478caabff5c47d71431a738b0e7009cef6 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Thu, 1 Oct 2026 22:36:19 +1300
+Subject: [PATCH 06/11] Gossip: Battleground lists from a self gossip menu
+
+A self gossip menu may now offer GOSSIP_OPTION_BATTLEFIELD options; the
+option's id is the BattleGroundTypeId, passed on as the item's sender.
+Selecting one sends the normal battleground list with the player's own
+guid, and CMSG_BATTLEMASTER_JOIN accepts that guid only for the
+battleground the menu just listed and only while CanUseSelfGossip
+allows it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/game/BattleGround/BattleGroundHandler.cpp | 19 ++++++++++++++-----
+ src/game/Entities/Player.cpp                  | 19 ++++++++++++++-----
+ src/game/Entities/Player.h                    |  3 +++
+ 3 files changed, 31 insertions(+), 10 deletions(-)
+
+diff --git a/src/game/BattleGround/BattleGroundHandler.cpp b/src/game/BattleGround/BattleGroundHandler.cpp
+index 101bf1602..fdc9a6a4f 100644
+--- a/src/game/BattleGround/BattleGroundHandler.cpp
++++ b/src/game/BattleGround/BattleGroundHandler.cpp
+@@ -119,12 +119,21 @@ void WorldSession::HandleBattlemasterJoinOpcode(WorldPacket& recv_data)
+     if (_player->InBattleGround())
+         return;
+ 
+-    Creature* unit = GetPlayer()->GetMap()->GetCreature(guid);
+-    if (!unit)
+-        return;
++    if (guid == _player->GetObjectGuid())
++    {
++        // a battleground list a self gossip menu (Pocket Teleporter) showed, for this battleground only
++        if (!_player->IsSelfGossipOpen() || _player->GetSelfBattleMasterBG() != bgTypeId || _player->CanUseSelfGossip() != SPELL_CAST_OK)
++            return;
++    }
++    else
++    {
++        Creature* unit = GetPlayer()->GetMap()->GetCreature(guid);
++        if (!unit)
++            return;
+ 
+-    if (!unit->isBattleMaster())                            // it's not battlemaster
+-        return;
++        if (!unit->isBattleMaster())                        // it's not battlemaster
++            return;
++    }
+ 
+     // get bg instance or bg template if instance not found
+     BattleGround* bg = nullptr;
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index 0edeaac66..08eb44aae 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -11529,6 +11529,7 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId, bool forceQu
+     m_playerMenu->GetGossipMenu().SetMenuId(menuId);
+ 
+     m_selfGossipOpen = pSource == this;
++    m_selfBattleMasterBG = BATTLEGROUND_TYPE_NONE;
+ 
+     GossipMenuItemsMapBounds pMenuItemBounds = sObjectMgr.GetGossipMenuItemsMapBounds(menuId);
+ 
+@@ -11680,7 +11681,8 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId, bool forceQu
+         else if (pSource == this)
+         {
+             // a menu opened on oneself has no NPC behind it: no vendors, trainers, quests...
+-            if (gossipMenu.option_id != GOSSIP_OPTION_GOSSIP)
++            // Plain gossip, and battleground lists whose option id names the battleground.
++            if (gossipMenu.option_id != GOSSIP_OPTION_GOSSIP && gossipMenu.option_id != GOSSIP_OPTION_BATTLEFIELD)
+                 hasMenuItem = false;
+         }
+ 
+@@ -11728,7 +11730,9 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId, bool forceQu
+                 strOptionText.append(")");
+             }
+ 
+-            m_playerMenu->GetGossipMenu().AddMenuItem(gossipMenu.option_icon, strOptionText, 0, gossipMenu.option_id, strBoxText, gossipMenu.box_coded);
++            // a self menu's battleground option carries its BattleGroundTypeId (the option id) as the sender
++            uint32 sender = pSource == this && gossipMenu.option_id == GOSSIP_OPTION_BATTLEFIELD ? gossipMenu.id : 0;
++            m_playerMenu->GetGossipMenu().AddMenuItem(gossipMenu.option_icon, strOptionText, sender, gossipMenu.option_id, strBoxText, gossipMenu.box_coded);
+             m_playerMenu->GetGossipMenu().AddGossipMenuItemData(gossipMenu.action_menu_id, gossipMenu.action_poi_id, gossipMenu.action_script_id);
+         }
+     }
+@@ -11818,7 +11822,7 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId)
+             return;
+         }
+     }
+-    else if (pSource == this && gossipOptionId != GOSSIP_OPTION_GOSSIP)
++    else if (pSource == this && gossipOptionId != GOSSIP_OPTION_GOSSIP && gossipOptionId != GOSSIP_OPTION_BATTLEFIELD)
+         return;
+ 
+     GossipMenuItemData const* pMenuData = gossipmenu.GetItemData(gossipListId);
+@@ -11907,14 +11911,19 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId)
+             break;
+         case GOSSIP_OPTION_BATTLEFIELD:
+         {
+-            BattleGroundTypeId bgTypeId = sBattleGroundMgr.GetBattleMasterBG(pSource->GetEntry());
++            BattleGroundTypeId bgTypeId = pSource == this
++                ? BattleGroundTypeId(m_playerMenu->GossipOptionSender(gossipListId))
++                : sBattleGroundMgr.GetBattleMasterBG(pSource->GetEntry());
+ 
+-            if (bgTypeId == BATTLEGROUND_TYPE_NONE)
++            if (bgTypeId == BATTLEGROUND_TYPE_NONE || !sBattleGroundMgr.GetBattleGroundTemplate(bgTypeId))
+             {
+                 sLog.outError("a user (guid %u) requested battlegroundlist from a npc who is no battlemaster", GetGUIDLow());
+                 return;
+             }
+ 
++            if (pSource == this)
++                m_selfBattleMasterBG = bgTypeId;
++
+             GetSession()->SendBattleGroundList(guid, bgTypeId);
+             break;
+         }
+diff --git a/src/game/Entities/Player.h b/src/game/Entities/Player.h
+index 2363236f8..931372e2d 100644
+--- a/src/game/Entities/Player.h
++++ b/src/game/Entities/Player.h
+@@ -1219,6 +1219,8 @@ class Player : public Unit
+         // A gossip menu the player opens on himself (an item such as the Pocket
+         // Teleporter): the client talks to the player's own guid.
+         bool IsSelfGossipOpen() const { return m_selfGossipOpen; }
++        // battleground whose list a self gossip menu last showed; the only one it may join
++        BattleGroundTypeId GetSelfBattleMasterBG() const { return m_selfBattleMasterBG; }
+         SpellCastResult CanUseSelfGossip() const;
+ 
+         /*********************************************************/
+@@ -2502,6 +2504,7 @@ class Player : public Unit
+         MapReference m_mapRef;
+         std::unique_ptr<PlayerMenu> m_playerMenu;
+         bool m_selfGossipOpen = false;
++        BattleGroundTypeId m_selfBattleMasterBG = BATTLEGROUND_TYPE_NONE;
+ 
+ #ifdef BUILD_DEPRECATED_PLAYERBOT
+         PlayerbotAI* m_playerbotAI;
+-- 
+2.55.0
+

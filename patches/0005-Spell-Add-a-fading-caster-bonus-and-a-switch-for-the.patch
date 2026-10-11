@@ -1,0 +1,195 @@
+From 042578578cc35b23b1ad82bd3e0795c6dc91ba35 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Thu, 1 Oct 2026 20:46:43 +1300
+Subject: [PATCH 05/11] Spell: Add a fading caster bonus and a switch for the
+ low-level spell power cut
+
+PlayerSpellPower.LowLevelPenalty (bool, default 1 = stock): 0 lets
+players and their pets and totems keep their full spell damage and
+healing bonus on spells learned below level 20.
+
+CasterLevelBonus.Damage / .Healing (float, default 0 = off) multiply a
+caster's own magic class spells by 1 + bonus at level 1, falling in a
+straight line to 1 at CasterLevelBonus.MaxLevel (default 60). Only
+classes in CasterLevelBonus.Classes (default 400: priest, mage,
+warlock) and their pets and totems; melee and ranged abilities and
+rogue poisons are excluded by damage class.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/game/Entities/Unit.cpp       | 32 ++++++++++++++++++++++++++++++++
+ src/game/Entities/Unit.h         |  1 +
+ src/game/World/World.cpp         |  5 +++++
+ src/game/World/World.h           |  5 +++++
+ src/mangosd/mangosd.conf.dist.in | 30 ++++++++++++++++++++++++++++++
+ 5 files changed, 73 insertions(+)
+
+diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
+index 1c771ff2d..8a7c0d7d2 100644
+--- a/src/game/Entities/Unit.cpp
++++ b/src/game/Entities/Unit.cpp
+@@ -2804,9 +2804,35 @@ uint32 Unit::CalculateDamage(WeaponAttackType attType, bool normalized, uint8 in
+ 
+ float Unit::CalculateLevelPenalty(SpellEntry const* spellProto) const
+ {
++    // PlayerSpellPower.LowLevelPenalty = 0: spell power counts in full for players and their pets and totems
++    if (!sWorld.getConfig(CONFIG_BOOL_PLAYER_SPELL_LOW_LEVEL_PENALTY) && GetSpellModOwner())
++        return 1.0f;
++
+     return spellProto->spellLevel < 20 && spellProto->spellLevel > 0 ? (1.0f - ((20.0f - spellProto->spellLevel) * 0.0375f)) : 1.0f;
+ }
+ 
++// Multiplier for a caster's magic class spell while levelling: 1 + fullBonus at level 1,
++// falling in a straight line to 1 at CasterLevelBonus.MaxLevel. Only spells of the
++// caster's own class family with the magic damage class count (not melee or ranged
++// abilities, not rogue poisons), cast by a player of a class in CasterLevelBonus.Classes
++// or by that player's pet or totem, at the owner's level.
++float Unit::CalculateCasterLevelBonus(SpellEntry const* spellProto, float fullBonus) const
++{
++    if (fullBonus <= 0.0f || !IsClassFamilySpell(spellProto) || spellProto->DmgClass != SPELL_DAMAGE_CLASS_MAGIC)
++        return 1.0f;
++
++    Player const* owner = GetSpellModOwner();
++    if (!owner || !(owner->getClassMask() & sWorld.getConfig(CONFIG_UINT32_CASTER_LEVEL_BONUS_CLASSES)))
++        return 1.0f;
++
++    uint32 const maxLevel = sWorld.getConfig(CONFIG_UINT32_CASTER_LEVEL_BONUS_MAX_LEVEL);
++    uint32 const level = owner->GetLevel();
++    if (level >= maxLevel)
++        return 1.0f;
++
++    return 1.0f + fullBonus * float(maxLevel - level) / float(maxLevel - 1);
++}
++
+ void Unit::SendMeleeAttackStart(const Unit& victim) const
+ {
+     WorldPacket data(SMSG_ATTACKSTART, 8 + 8);
+@@ -7107,6 +7133,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+     if (IsClassFamilySpell(spellInfo) && GetSpellModOwner())
+         tmpDamage *= sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE);
+ 
++    // CasterLevelBonus.Damage: fades from full at level 1 to nothing at CasterLevelBonus.MaxLevel
++    tmpDamage *= CalculateCasterLevelBonus(spellInfo, sWorld.getConfig(CONFIG_FLOAT_CASTER_LEVEL_BONUS_DAMAGE));
++
+     return tmpDamage > 0 ? uint32(tmpDamage) : 0;
+ }
+ 
+@@ -7247,6 +7276,9 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellEntry const* spellInfo, Sp
+     if (IsClassFamilySpell(spellInfo) && GetSpellModOwner())
+         heal *= sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING);
+ 
++    // CasterLevelBonus.Healing: as for damage
++    heal *= CalculateCasterLevelBonus(spellInfo, sWorld.getConfig(CONFIG_FLOAT_CASTER_LEVEL_BONUS_HEALING));
++
+     return heal < 0 ? 0 : uint32(heal);
+ }
+ 
+diff --git a/src/game/Entities/Unit.h b/src/game/Entities/Unit.h
+index c5a03c1c3..17f229698 100644
+--- a/src/game/Entities/Unit.h
++++ b/src/game/Entities/Unit.h
+@@ -2260,6 +2260,7 @@ class Unit : public WorldObject
+         void _ApplyAllAuraMods();
+ 
+         float CalculateLevelPenalty(SpellEntry const* spellProto) const;
++        float CalculateCasterLevelBonus(SpellEntry const* spellProto, float fullBonus) const;
+ 
+         void addFollower(FollowerReference* pRef) { m_FollowingRefManager.insertFirst(pRef); }
+         void removeFollower(FollowerReference* /*pRef*/) { /* nothing to do yet */ }
+diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
+index bda2e35d1..41ee384db 100644
+--- a/src/game/World/World.cpp
++++ b/src/game/World/World.cpp
+@@ -457,6 +457,11 @@ void World::LoadConfigSettings(bool reload)
+     setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE, "Rate.ClassSpell.Damage", 1.0f);
+     setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING, "Rate.ClassSpell.Healing", 1.0f);
+     setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS, "Rate.ClassSpell.Buffs", 1.0f);
++    setConfig(CONFIG_BOOL_PLAYER_SPELL_LOW_LEVEL_PENALTY, "PlayerSpellPower.LowLevelPenalty", true);
++    setConfigPos(CONFIG_FLOAT_CASTER_LEVEL_BONUS_DAMAGE, "CasterLevelBonus.Damage", 0.0f);
++    setConfigPos(CONFIG_FLOAT_CASTER_LEVEL_BONUS_HEALING, "CasterLevelBonus.Healing", 0.0f);
++    setConfigMinMax(CONFIG_UINT32_CASTER_LEVEL_BONUS_MAX_LEVEL, "CasterLevelBonus.MaxLevel", 60, 2, 255);
++    setConfig(CONFIG_UINT32_CASTER_LEVEL_BONUS_CLASSES, "CasterLevelBonus.Classes", 400);
+     setConfigPos(CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED, "Rate.Corpse.Decay.Looted", 0.0f);
+ 
+     setConfigPos(CONFIG_FLOAT_RATE_DURABILITY_LOSS_DAMAGE, "DurabilityLossChance.Damage", 0.5f);
+diff --git a/src/game/World/World.h b/src/game/World/World.h
+index ffc0d92ae..9e1a69e06 100644
+--- a/src/game/World/World.h
++++ b/src/game/World/World.h
+@@ -201,6 +201,8 @@ enum eConfigUInt32Values
+     CONFIG_UINT32_CREATURE_PICKPOCKET_RESTOCK_DELAY,
+     CONFIG_UINT32_CHANNEL_STATIC_AUTO_TRESHOLD,
+     CONFIG_UINT32_LFG_MATCHMAKING_TIMER,
++    CONFIG_UINT32_CASTER_LEVEL_BONUS_MAX_LEVEL,
++    CONFIG_UINT32_CASTER_LEVEL_BONUS_CLASSES,
+     CONFIG_UINT32_VALUE_COUNT
+ };
+ 
+@@ -270,6 +272,8 @@ enum eConfigFloatValues
+     CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE,
+     CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING,
+     CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS,
++    CONFIG_FLOAT_CASTER_LEVEL_BONUS_DAMAGE,
++    CONFIG_FLOAT_CASTER_LEVEL_BONUS_HEALING,
+     CONFIG_FLOAT_RATE_LOYALTY,
+     CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED,
+     CONFIG_FLOAT_RATE_INSTANCE_RESET_TIME,
+@@ -360,6 +364,7 @@ enum eConfigBoolValues
+     CONFIG_BOOL_DISABLE_INSTANCE_RELOCATE,
+     CONFIG_BOOL_PRELOAD_MMAP_TILES,
+     CONFIG_BOOL_REGEN_ZONE_AREA_ON_STARTUP,
++    CONFIG_BOOL_PLAYER_SPELL_LOW_LEVEL_PENALTY,
+     CONFIG_BOOL_VALUE_COUNT
+ };
+ 
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 8a9cd915a..1bf5c4d14 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -1422,6 +1422,31 @@ Visibility.AIRelocationNotifyDelay = 1000
+ #        creatures casting the same spells. 1.1 = +10%.
+ #        Default: 1
+ #
++#    PlayerSpellPower.LowLevelPenalty
++#        Spells learned below level 20 get only part of the caster's spell damage and
++#        healing bonus (3.75% less per level under 20: a level-1 rank keeps 29%).
++#        0 removes that cut for players and their pets and totems; creatures keep it.
++#        Default: 1 (stock)
++#
++#    CasterLevelBonus.Damage
++#    CasterLevelBonus.Healing
++#        Extra damage / healing for casters while they level, to keep pace with melee
++#        classes using high-level weapons. The full bonus applies at level 1 and falls
++#        in a straight line to none at CasterLevelBonus.MaxLevel: 0.5 = +50% at level 1,
++#        +25% half way. Only the class's own magic spells count (not melee or ranged
++#        abilities, not poisons), cast by the player or their pet or totem.
++#        Applied after Rate.ClassSpell.*.
++#        Default: 0 (off)
++#
++#    CasterLevelBonus.MaxLevel
++#        Level at which the bonus reaches zero (2-255).
++#        Default: 60
++#
++#    CasterLevelBonus.Classes
++#        Class mask of the classes that get it: 2 Paladin, 16 Priest, 64 Shaman,
++#        128 Mage, 256 Warlock, 1024 Druid. Add them up.
++#        Default: 400 (Priest + Mage + Warlock)
++#
+ #    Rate.Reputation.Gain
+ #        Reputation Gain rate
+ #        Default: 1
+@@ -1551,6 +1576,11 @@ Rate.Talent = 1
+ Rate.ClassSpell.Damage = 1
+ Rate.ClassSpell.Healing = 1
+ Rate.ClassSpell.Buffs = 1
++PlayerSpellPower.LowLevelPenalty = 1
++CasterLevelBonus.Damage = 0
++CasterLevelBonus.Healing = 0
++CasterLevelBonus.MaxLevel = 60
++CasterLevelBonus.Classes = 400
+ Rate.Reputation.Gain = 1
+ Rate.Reputation.LowLevel.Kill    = 0.2
+ Rate.Reputation.LowLevel.Quest   = 0.2
+-- 
+2.55.0
+

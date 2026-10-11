@@ -1,0 +1,128 @@
+From 61d81d71defacc7c2b5e3c18da0e68aedc62cb50 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Fri, 2 Oct 2026 01:46:53 +1300
+Subject: [PATCH 07/11] Player: Let Cat and Bear Form use the weapon's damage
+ (FeralWeaponDamage)
+
+Feral forms replace weapon damage with a level-based value, so a druid
+gains nothing from a weapon in form. FeralWeaponDamage (float, default
+0 = stock) adds the main-hand weapon's damage per second at the form's
+own attack speed, times the factor, to the form's damage. Equipping or
+removing a weapon while shapeshifted now recalculates it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/game/Entities/Player.cpp     |  5 +++++
+ src/game/Entities/StatSystem.cpp | 17 +++++++++++++++++
+ src/game/World/World.cpp         |  1 +
+ src/game/World/World.h           |  1 +
+ src/mangosd/mangosd.conf.dist.in | 10 ++++++++++
+ 5 files changed, 34 insertions(+)
+
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index 08eb44aae..e9ed8231e 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -7165,7 +7165,12 @@ void Player::_ApplyItemBonuses(ItemPrototype const* proto, uint8 slot, bool appl
+             m_weaponDamageInfo.weapon[attType].lines = 1;
+ 
+         if (!CanUseEquippedWeapon(attType))
++        {
++            // FeralWeaponDamage: a feral form's damage includes the main-hand weapon
++            if (attType == BASE_ATTACK && IsAttackSpeedOverridenShapeShift() && CanModifyStats())
++                UpdateDamagePhysical(BASE_ATTACK);
+             return;
++        }
+ 
+         if (proto->Delay)
+         {
+diff --git a/src/game/Entities/StatSystem.cpp b/src/game/Entities/StatSystem.cpp
+index 70b4e7d00..9add25765 100644
+--- a/src/game/Entities/StatSystem.cpp
++++ b/src/game/Entities/StatSystem.cpp
+@@ -22,6 +22,7 @@
+ #include "Entities/Creature.h"
+ #include "Globals/SharedDefines.h"
+ #include "Spells/SpellAuras.h"
++#include "World/World.h"
+ 
+ /*#######################################
+ ########                         ########
+@@ -335,6 +336,22 @@ void Player::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, fl
+ 
+         weapon_mindamage = lvl * 0.85f * att_speed;
+         weapon_maxdamage = lvl * 1.25f * att_speed;
++
++        // FeralWeaponDamage: add the main-hand weapon's damage per second, at the form's own
++        // attack speed, so a weapon counts in Cat and Bear Form as it does for other melee
++        float const feralWeapon = sWorld.getConfig(CONFIG_FLOAT_FERAL_WEAPON_DAMAGE);
++        if (feralWeapon > 0.0f && attType == BASE_ATTACK && index == 0)
++        {
++            if (Item* weapon = GetWeaponForAttack(BASE_ATTACK, true, false))
++            {
++                if (uint32 delay = weapon->GetProto()->Delay)
++                {
++                    float const perSwing = att_speed * float(IN_MILLISECONDS) / float(delay) * feralWeapon;
++                    weapon_mindamage += GetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, 0) * perSwing;
++                    weapon_maxdamage += GetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, 0) * perSwing;
++                }
++            }
++        }
+     }
+     else if (!CanUseEquippedWeapon(attType))                // check if player not in form but still can't use weapon (broken/etc)
+     {
+diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
+index 41ee384db..a013b09db 100644
+--- a/src/game/World/World.cpp
++++ b/src/game/World/World.cpp
+@@ -460,6 +460,7 @@ void World::LoadConfigSettings(bool reload)
+     setConfig(CONFIG_BOOL_PLAYER_SPELL_LOW_LEVEL_PENALTY, "PlayerSpellPower.LowLevelPenalty", true);
+     setConfigPos(CONFIG_FLOAT_CASTER_LEVEL_BONUS_DAMAGE, "CasterLevelBonus.Damage", 0.0f);
+     setConfigPos(CONFIG_FLOAT_CASTER_LEVEL_BONUS_HEALING, "CasterLevelBonus.Healing", 0.0f);
++    setConfigPos(CONFIG_FLOAT_FERAL_WEAPON_DAMAGE, "FeralWeaponDamage", 0.0f);
+     setConfigMinMax(CONFIG_UINT32_CASTER_LEVEL_BONUS_MAX_LEVEL, "CasterLevelBonus.MaxLevel", 60, 2, 255);
+     setConfig(CONFIG_UINT32_CASTER_LEVEL_BONUS_CLASSES, "CasterLevelBonus.Classes", 400);
+     setConfigPos(CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED, "Rate.Corpse.Decay.Looted", 0.0f);
+diff --git a/src/game/World/World.h b/src/game/World/World.h
+index 9e1a69e06..9ac182e6d 100644
+--- a/src/game/World/World.h
++++ b/src/game/World/World.h
+@@ -274,6 +274,7 @@ enum eConfigFloatValues
+     CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS,
+     CONFIG_FLOAT_CASTER_LEVEL_BONUS_DAMAGE,
+     CONFIG_FLOAT_CASTER_LEVEL_BONUS_HEALING,
++    CONFIG_FLOAT_FERAL_WEAPON_DAMAGE,
+     CONFIG_FLOAT_RATE_LOYALTY,
+     CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED,
+     CONFIG_FLOAT_RATE_INSTANCE_RESET_TIME,
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 1bf5c4d14..ff3f65f64 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -1447,6 +1447,15 @@ Visibility.AIRelocationNotifyDelay = 1000
+ #        128 Mage, 256 Warlock, 1024 Druid. Add them up.
+ #        Default: 400 (Priest + Mage + Warlock)
+ #
++#    FeralWeaponDamage
++#        Cat and Bear Form normally ignore the weapon: form damage is level-based. This
++#        adds the main-hand weapon's damage per second, at the form's own attack speed
++#        (cat 1.0 s, bear 2.5 s), times this factor. 1 = the weapon counts in full, as
++#        it does for other melee. White hits and the abilities built on weapon damage
++#        (Claw, Shred, Ravage, Maul) follow; fixed-damage ones (Rake, Swipe) do not.
++#        Attack power from the form is unchanged.
++#        Default: 0 (stock)
++#
+ #    Rate.Reputation.Gain
+ #        Reputation Gain rate
+ #        Default: 1
+@@ -1581,6 +1590,7 @@ CasterLevelBonus.Damage = 0
+ CasterLevelBonus.Healing = 0
+ CasterLevelBonus.MaxLevel = 60
+ CasterLevelBonus.Classes = 400
++FeralWeaponDamage = 0
+ Rate.Reputation.Gain = 1
+ Rate.Reputation.LowLevel.Kill    = 0.2
+ Rate.Reputation.LowLevel.Quest   = 0.2
+-- 
+2.55.0
+

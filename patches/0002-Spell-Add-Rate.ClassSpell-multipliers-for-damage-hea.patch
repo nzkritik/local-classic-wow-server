@@ -1,0 +1,210 @@
+From 43bfcf8411c223c9d25f2369556577f7506b8bc8 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Tue, 15 Sep 2026 21:40:08 +1200
+Subject: [PATCH 02/11] Spell: Add Rate.ClassSpell multipliers for damage,
+ healing and buffs
+
+Rate.ClassSpell.Damage, .Healing and .Buffs (float, default 1) scale
+class abilities - spell families Mage through Shaman - cast by a player,
+or by a player's pet or totem. Creatures casting the same spells are
+not affected.
+
+- Damage: end of SpellDamageBonusDone, and of MeleeDamageBonusDone for
+  spells, so direct damage, damage over time (computed once at aura
+  creation) and weapon strikes including the weapon part all scale.
+- Healing: end of SpellHealingBonusDone, heals over time included.
+- Buffs: end of WorldObject::CalculateSpellEffectValue, for positive,
+  non-passive auras of stat, armour/resistance, attack power, spell
+  damage/healing, mana regen, absorb and damage-shield types, rounded
+  to the nearest point. Scaling where the value is first computed keeps
+  area auras from being scaled again per target.
+
+Mana costs, durations, cooldowns, talents and debuffs are unchanged.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+---
+ src/game/Entities/Object.cpp     | 37 ++++++++++++++++++++++++++++++++
+ src/game/Entities/Unit.cpp       | 13 +++++++++++
+ src/game/Spells/SpellMgr.h       |  8 +++++++
+ src/game/World/World.cpp         |  3 +++
+ src/game/World/World.h           |  3 +++
+ src/mangosd/mangosd.conf.dist.in | 16 ++++++++++++++
+ 6 files changed, 80 insertions(+)
+
+diff --git a/src/game/Entities/Object.cpp b/src/game/Entities/Object.cpp
+index df7393de2..6671a65d7 100644
+--- a/src/game/Entities/Object.cpp
++++ b/src/game/Entities/Object.cpp
+@@ -2913,6 +2913,32 @@ void WorldObject::PrintCooldownList(ChatHandler& chat) const
+     chat.PSendSysMessage("Found %u permanent cooldown%s.", permCDCount, (permCDCount > 1) ? "s" : "");
+ }
+ 
++// Aura types Rate.ClassSpell.Buffs scales: stats, armour and resistances, attack
++// power, spell damage and healing, mana regen, absorbs and damage shields. Nothing
++// here is a cost, duration, cooldown, chance or count.
++static bool IsClassBuffAura(uint32 aura)
++{
++    switch (aura)
++    {
++        case SPELL_AURA_MOD_DAMAGE_DONE:
++        case SPELL_AURA_DAMAGE_SHIELD:
++        case SPELL_AURA_MOD_RESISTANCE:
++        case SPELL_AURA_MOD_STAT:
++        case SPELL_AURA_SCHOOL_ABSORB:
++        case SPELL_AURA_MOD_PERCENT_STAT:
++        case SPELL_AURA_MOD_BASE_RESISTANCE:
++        case SPELL_AURA_MOD_POWER_REGEN:
++        case SPELL_AURA_MOD_ATTACK_POWER:
++        case SPELL_AURA_MOD_RANGED_ATTACK_POWER:
++        case SPELL_AURA_MOD_HEALING_DONE:
++        case SPELL_AURA_MOD_TOTAL_STAT_PERCENTAGE:
++        case SPELL_AURA_MOD_RESISTANCE_EXCLUSIVE:
++            return true;
++        default:
++            return false;
++    }
++}
++
+ int32 WorldObject::CalculateSpellEffectValue(Unit const* target, SpellEntry const* spellProto, SpellEffectIndex effect_index, int32 const* effBasePoints, bool maximum, bool finalUse) const
+ {
+     Unit const* unitCaster = dynamic_cast<Unit const*>(this);
+@@ -3021,6 +3047,17 @@ int32 WorldObject::CalculateSpellEffectValue(Unit const* target, SpellEntry cons
+             }
+         }
+     }
++
++    // Rate.ClassSpell.Buffs: positive, non-passive class buffs of a player or of a
++    // player's pet or totem. Scaled once here, where the aura's value is born; area
++    // auras copy the result to each target rather than recomputing it. Talents are
++    // passive and debuffs are negative, so both keep their stock values.
++    if (unitCaster && IsClassFamilySpell(spellProto) && !IsPassiveSpell(spellProto)
++            && IsClassBuffAura(spellProto->EffectApplyAuraName[effect_index])
++            && unitCaster->GetSpellModOwner()
++            && IsPositiveEffect(spellProto, effect_index, unitCaster, target))
++        value = std::floor(value * sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS) + 0.5f);
++
+     return value;
+ }
+ 
+diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
+index 00986af9e..1c771ff2d 100644
+--- a/src/game/Entities/Unit.cpp
++++ b/src/game/Entities/Unit.cpp
+@@ -7102,6 +7102,11 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+     if (Player* modOwner = GetSpellModOwner())
+         modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
+ 
++    // Rate.ClassSpell.Damage: class abilities of a player, or of a player's pet or totem.
++    // Damage over time is computed here once, when the aura is applied, not per tick.
++    if (IsClassFamilySpell(spellInfo) && GetSpellModOwner())
++        tmpDamage *= sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE);
++
+     return tmpDamage > 0 ? uint32(tmpDamage) : 0;
+ }
+ 
+@@ -7238,6 +7243,10 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellEntry const* spellInfo, Sp
+     if (Player* modOwner = GetSpellModOwner())
+         modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, heal);
+ 
++    // Rate.ClassSpell.Healing: as for damage, heals over time included
++    if (IsClassFamilySpell(spellInfo) && GetSpellModOwner())
++        heal *= sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING);
++
+     return heal < 0 ? 0 : uint32(heal);
+ }
+ 
+@@ -7598,6 +7607,10 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+     {
+         if (Player* modOwner = GetSpellModOwner())
+             modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
++
++        // Rate.ClassSpell.Damage: weapon strikes such as Heroic Strike, weapon included
++        if (IsClassFamilySpell(spellInfo) && GetSpellModOwner())
++            tmpDamage *= sWorld.getConfig(CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE);
+     }
+ 
+     // bonus result can be negative
+diff --git a/src/game/Spells/SpellMgr.h b/src/game/Spells/SpellMgr.h
+index ae2566af8..8278628d9 100644
+--- a/src/game/Spells/SpellMgr.h
++++ b/src/game/Spells/SpellMgr.h
+@@ -348,6 +348,14 @@ inline bool IsPassiveSpell(uint32 spellId)
+     return (entry && IsPassiveSpell(entry));
+ }
+ 
++// Class abilities: the spell families Mage (3) through Shaman (11). The
++// Rate.ClassSpell.* multipliers apply to these when the caster is a player or a
++// player's pet or totem.
++inline bool IsClassFamilySpell(SpellEntry const* spellInfo)
++{
++    return spellInfo->SpellFamilyName >= SPELLFAMILY_MAGE && spellInfo->SpellFamilyName <= SPELLFAMILY_SHAMAN;
++}
++
+ inline bool IsPassiveSpellStackableWithRanks(SpellEntry const* spellProto)
+ {
+     if (!IsPassiveSpell(spellProto))
+diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
+index 168ce1df8..bda2e35d1 100644
+--- a/src/game/World/World.cpp
++++ b/src/game/World/World.cpp
+@@ -454,6 +454,9 @@ void World::LoadConfigSettings(bool reload)
+     setConfigPos(CONFIG_FLOAT_RATE_MINING_NEXT,   "Rate.Mining.Next", 1.0f);
+     setConfigPos(CONFIG_FLOAT_RATE_INSTANCE_RESET_TIME, "Rate.InstanceResetTime", 1.0f);
+     setConfigPos(CONFIG_FLOAT_RATE_TALENT, "Rate.Talent", 1.0f);
++    setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE, "Rate.ClassSpell.Damage", 1.0f);
++    setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING, "Rate.ClassSpell.Healing", 1.0f);
++    setConfigPos(CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS, "Rate.ClassSpell.Buffs", 1.0f);
+     setConfigPos(CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED, "Rate.Corpse.Decay.Looted", 0.0f);
+ 
+     setConfigPos(CONFIG_FLOAT_RATE_DURABILITY_LOSS_DAMAGE, "DurabilityLossChance.Damage", 0.5f);
+diff --git a/src/game/World/World.h b/src/game/World/World.h
+index 772e3490b..ffc0d92ae 100644
+--- a/src/game/World/World.h
++++ b/src/game/World/World.h
+@@ -267,6 +267,9 @@ enum eConfigFloatValues
+     CONFIG_FLOAT_RATE_MINING_AMOUNT,
+     CONFIG_FLOAT_RATE_MINING_NEXT,
+     CONFIG_FLOAT_RATE_TALENT,
++    CONFIG_FLOAT_RATE_CLASS_SPELL_DAMAGE,
++    CONFIG_FLOAT_RATE_CLASS_SPELL_HEALING,
++    CONFIG_FLOAT_RATE_CLASS_SPELL_BUFFS,
+     CONFIG_FLOAT_RATE_LOYALTY,
+     CONFIG_FLOAT_RATE_CORPSE_DECAY_LOOTED,
+     CONFIG_FLOAT_RATE_INSTANCE_RESET_TIME,
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 110974ecb..8a9cd915a 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -1409,6 +1409,19 @@ Visibility.AIRelocationNotifyDelay = 1000
+ #        Talent Point rates
+ #        Default: 1
+ #
++#    Rate.ClassSpell.Damage
++#    Rate.ClassSpell.Healing
++#    Rate.ClassSpell.Buffs
++#        Multipliers for class abilities (mage, warrior, warlock, priest, druid, rogue,
++#        hunter, paladin, shaman) cast by a player, or by a player's pet or totem.
++#        Damage: direct, over time and weapon strikes, spell power included.
++#        Healing: direct heals and heals over time, spell power included.
++#        Buffs: positive, non-passive class auras that add stats, armour or resistance,
++#        attack power, spell damage or healing, mana regen, absorbs or damage shields.
++#        Talents, debuffs, mana costs, durations and cooldowns are not affected, nor are
++#        creatures casting the same spells. 1.1 = +10%.
++#        Default: 1
++#
+ #    Rate.Reputation.Gain
+ #        Reputation Gain rate
+ #        Default: 1
+@@ -1535,6 +1548,9 @@ Rate.Honor = 1
+ Rate.Mining.Amount = 1
+ Rate.Mining.Next   = 1
+ Rate.Talent = 1
++Rate.ClassSpell.Damage = 1
++Rate.ClassSpell.Healing = 1
++Rate.ClassSpell.Buffs = 1
+ Rate.Reputation.Gain = 1
+ Rate.Reputation.LowLevel.Kill    = 0.2
+ Rate.Reputation.LowLevel.Quest   = 0.2
+-- 
+2.55.0
+

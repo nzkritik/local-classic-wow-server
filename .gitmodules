@@ -1,0 +1,11 @@
+[submodule "core"]
+	path = core
+	url = https://github.com/nzkritik/mangos-classic.git
+	branch = custom
+[submodule "playerbots"]
+	path = playerbots
+	url = https://github.com/nzkritik/playerbots.git
+	branch = custom
+[submodule "world-db"]
+	path = world-db
+	url = https://github.com/cmangos/classic-db.git

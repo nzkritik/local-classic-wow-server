@@ -1,0 +1,49 @@
+# Settings this realm changes in mangosd.conf. apply-config.sh copies
+# mangosd.conf.dist and sets each key below; every other key keeps its
+# CMaNGOS default. Each option is documented in mangosd.conf.dist.
+
+# Quieter logs
+LogSQL = 0
+LogLevel = 0
+LogFilter_PeriodicAffects = 1
+LogFilter_AIAndMovegens = 1
+LogFilter_PlayerStats = 1
+LogFilter_Damage = 1
+LogFilter_Combat = 1
+LogFilter_SpellCast = 1
+CharLogFile = ""
+
+Motd = "Welcome to Classic WoW tweaked for solo or group play."
+
+# New characters and levelling (core patches 0001, 0008, 0009)
+StartPlayerActionBars = 15
+AllFlightPaths = 1
+AlwaysMaxSkillForLevel = 1
+LearnSpellsOnLevelUp = 1
+LearnRidingOnLevelUp = 1
+GrantItemsOnLevelUp = 1
+LevelUpRewardsOnLogin = 1
+
+# Instances (core patch 0010)
+Instance.IgnoreAttunement = 1
+
+# Rates
+Rate.Drop.Money = 3
+Rate.XP.Kill    = 8
+Rate.XP.Quest   = 7
+Rate.XP.Explore = 6
+Rate.Rest.InGame = 2
+Rate.Rest.Offline.InTavernOrCity = 2
+Rate.Rest.Offline.InWilderness = 2
+Rate.Honor = 10
+Rate.Talent = 3.4
+
+# Class balance (core patches 0002, 0005, 0007)
+Rate.ClassSpell.Damage = 1.1
+Rate.ClassSpell.Healing = 1.1
+Rate.ClassSpell.Buffs = 1.1
+PlayerSpellPower.LowLevelPenalty = 0
+CasterLevelBonus.Damage = 1
+CasterLevelBonus.Healing = 1
+CasterLevelBonus.Classes = 1490
+FeralWeaponDamage = 1

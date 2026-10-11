@@ -1,0 +1,122 @@
+From 8862b7d50a713c21029e7c9d4158ae3d521bd6c8 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Mon, 5 Oct 2026 22:21:18 +1300
+Subject: [PATCH 10/11] Instance: Add Instance.IgnoreAttunement
+
+Skips the attunement item and quest an instance entrance asks for
+(Drakefire Amulet for Onyxia, Blackhand's Command for Blackwing Lair,
+Naxxramas) and opens Upper Blackrock Spire's door without the Seal of
+Ascension. Off by default. Key-locked doors stay database locks.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../blackrock_spire/instance_blackrock_spire.cpp         | 4 +++-
+ src/game/Entities/Player.cpp                             | 9 +++++++--
+ src/game/World/World.cpp                                 | 1 +
+ src/game/World/World.h                                   | 1 +
+ src/mangosd/mangosd.conf.dist.in                         | 8 ++++++++
+ 5 files changed, 20 insertions(+), 3 deletions(-)
+
+diff --git a/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_spire/instance_blackrock_spire.cpp b/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_spire/instance_blackrock_spire.cpp
+index 0bd3fc8a5..cdeb61d5f 100755
+--- a/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_spire/instance_blackrock_spire.cpp
++++ b/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_spire/instance_blackrock_spire.cpp
+@@ -25,6 +25,7 @@ EndScriptData
+ 
+ #include "AI/ScriptDevAI/include/sc_common.h"
+ #include "blackrock_spire.h"
++#include "World/World.h"
+ 
+ enum
+ {
+@@ -496,7 +497,8 @@ void instance_blackrock_spire::DoOpenUpperDoorIfCan(Player* pPlayer)
+     if (m_bUpperDoorOpened)
+         return;
+ 
+-    if (pPlayer->HasItemCount(ITEM_SEAL_OF_ASCENSION, 1))
++    // Instance.IgnoreAttunement opens the door for anyone, seal or not
++    if (pPlayer->HasItemCount(ITEM_SEAL_OF_ASCENSION, 1) || sWorld.getConfig(CONFIG_BOOL_INSTANCE_IGNORE_ATTUNEMENT))
+     {
+         m_uiDragonspineDoorTimer = 100;
+         m_uiDragonspineGoCount = 0;
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index 4d2800182..0e6582f6d 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -20138,8 +20138,13 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
+         return AREA_LOCKSTATUS_OK;
+ #endif
+ 
++    // Instance.IgnoreAttunement: no attunement item or quest (Onyxia, BWL, Naxxramas)
++    bool const ignoreAttunement = sWorld.getConfig(CONFIG_BOOL_INSTANCE_IGNORE_ATTUNEMENT);
++
+     // Item Requirements: must have requiredItem OR requiredItem2, report the first one that's missing
+-    if (at->requiredItem)
++    if (ignoreAttunement)
++        ;
++    else if (at->requiredItem)
+     {
+         if (!HasItemCount(at->requiredItem, 1) &&
+                 (!at->requiredItem2 || !HasItemCount(at->requiredItem2, 1)))
+@@ -20155,7 +20160,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
+     }
+ 
+     // Quest Requirements
+-    if (at->requiredQuest && !GetQuestRewardStatus(at->requiredQuest))
++    if (at->requiredQuest && !ignoreAttunement && !GetQuestRewardStatus(at->requiredQuest))
+     {
+         miscRequirement = at->requiredQuest;
+         return AREA_LOCKSTATUS_QUEST_NOT_COMPLETED;
+diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
+index ff720a3f5..64f53508c 100644
+--- a/src/game/World/World.cpp
++++ b/src/game/World/World.cpp
+@@ -579,6 +579,7 @@ void World::LoadConfigSettings(bool reload)
+     setConfig(CONFIG_BOOL_ALL_TAXI_PATHS, "AllFlightPaths", false);
+ 
+     setConfig(CONFIG_BOOL_INSTANCE_IGNORE_LEVEL, "Instance.IgnoreLevel", false);
++    setConfig(CONFIG_BOOL_INSTANCE_IGNORE_ATTUNEMENT, "Instance.IgnoreAttunement", false);
+     setConfig(CONFIG_BOOL_INSTANCE_IGNORE_RAID,  "Instance.IgnoreRaid", false);
+     setConfig(CONFIG_BOOL_INSTANCE_STRICT_COMBAT_LOCKDOWN,  "Instance.StrictCombatLockdown", false);
+ 
+diff --git a/src/game/World/World.h b/src/game/World/World.h
+index fbcc7a94b..e1e0817a9 100644
+--- a/src/game/World/World.h
++++ b/src/game/World/World.h
+@@ -313,6 +313,7 @@ enum eConfigBoolValues
+     CONFIG_BOOL_ALLOW_TWO_SIDE_WHO_LIST,
+     CONFIG_BOOL_ALLOW_TWO_SIDE_ADD_FRIEND,
+     CONFIG_BOOL_INSTANCE_IGNORE_LEVEL,
++    CONFIG_BOOL_INSTANCE_IGNORE_ATTUNEMENT,
+     CONFIG_BOOL_INSTANCE_IGNORE_RAID,
+     CONFIG_BOOL_INSTANCE_STRICT_COMBAT_LOCKDOWN,
+     CONFIG_BOOL_CAST_UNSTUCK,
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 413325062..fd0928891 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -684,6 +684,13 @@ LogColors = ""
+ #        Default: 0 (false)
+ #                 1 (true)
+ #
++#    Instance.IgnoreAttunement
++#        Ignore attunements: the item or quest an instance entrance asks for (Drakefire Amulet
++#        for Onyxia, Blackhand's Command for Blackwing Lair, Naxxramas), and the Seal of Ascension
++#        that opens Upper Blackrock Spire. Key-locked doors inside instances are database locks.
++#        Default: 0 (false)
++#                 1 (true)
++#
+ #    Instance.IgnoreRaid
+ #        Ignore raid requirement to enter instance
+ #        Default: 0 (false)
+@@ -877,6 +884,7 @@ CastUnstuck = 1
+ MaxSpellCastsInChain = 20
+ RabbitDay = 0
+ Instance.IgnoreLevel = 0
++Instance.IgnoreAttunement = 0
+ Instance.IgnoreRaid = 0
+ Instance.StrictCombatLockdown = 0
+ Instance.ResetTimeHour = 4
+-- 
+2.55.0
+

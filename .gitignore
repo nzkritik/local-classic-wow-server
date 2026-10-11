@@ -1,0 +1,29 @@
+# Build output and the install prefix
+/build/
+/server/
+client/build/
+__pycache__/
+
+# Blizzard data: never committed (see LICENSING.md)
+*.MPQ
+*.mpq
+*.dbc
+*.map
+*.vmtree
+*.vmtile
+*.mmap
+*.mmtile
+dbc/
+maps/
+vmaps/
+mmaps/
+Cameras/
+warden_modules/
+
+# Local leftovers
+*.log
+*.bak*
+*.prev
+*.cnf
+cache/
+out/

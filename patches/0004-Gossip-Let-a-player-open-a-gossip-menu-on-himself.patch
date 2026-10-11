@@ -1,0 +1,202 @@
+From fd1d9981c383b4c860f50a9626db359c4105ccf9 Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Thu, 1 Oct 2026 17:30:28 +1300
+Subject: [PATCH 04/11] Gossip: Let a player open a gossip menu on himself
+
+Adds item_pocket_teleporter, which opens world-DB gossip menu 61000
+with the player as the source. CMSG_GOSSIP_SELECT_OPTION now accepts the
+player's own guid while such a menu is open; those menus offer plain
+gossip options only and run their scripts on the player.
+Player::CanUseSelfGossip refuses while dead, in combat, on a taxi or in
+a battleground.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../scripts/world/item_scripts.cpp            | 38 +++++++++++++++++++
+ src/game/Entities/NPCHandler.cpp              | 18 +++++++++
+ src/game/Entities/Player.cpp                  | 28 +++++++++++++-
+ src/game/Entities/Player.h                    |  6 +++
+ 4 files changed, 89 insertions(+), 1 deletion(-)
+
+diff --git a/src/game/AI/ScriptDevAI/scripts/world/item_scripts.cpp b/src/game/AI/ScriptDevAI/scripts/world/item_scripts.cpp
+index 915835455..af887f9e7 100644
+--- a/src/game/AI/ScriptDevAI/scripts/world/item_scripts.cpp
++++ b/src/game/AI/ScriptDevAI/scripts/world/item_scripts.cpp
+@@ -421,6 +421,39 @@ struct LinkensBoomerang : public SpellScript
+     }
+ };
+ 
++/*#####
++# item_pocket_teleporter
++#####*/
++
++// Opens the Steamwheedle teleporter's gossip menu (the NPC's, menu 61000 in the
++// world DB) on the player himself, so the item works anywhere, any number of times.
++enum
++{
++    GOSSIP_MENU_POCKET_TELEPORTER = 61000,
++};
++
++bool ItemUse_item_pocket_teleporter(Player* pPlayer, Item* pItem, SpellCastTargets const& targets)
++{
++    SpellCastResult result = pPlayer->CanUseSelfGossip();
++    if (result != SPELL_CAST_OK)
++    {
++        pPlayer->SendEquipError(EQUIP_ERR_NONE, pItem, nullptr);   // un-grey the item
++        if (SpellEntry const* spellInfo = GetSpellStore()->LookupEntry<SpellEntry>(pItem->GetProto()->Spells[0].SpellId))
++            Spell::SendCastResult(pPlayer, spellInfo, result);
++        return true;
++    }
++
++    // let the item's own on-use spell (an instant dummy) finish the use, so the
++    // client is not left waiting for a cast result, then open the menu
++    SpellCastTargets castTargets;
++    castTargets = targets;
++    pPlayer->CastItemUseSpell(pItem, castTargets, 0);
++
++    pPlayer->PrepareGossipMenu(pPlayer, GOSSIP_MENU_POCKET_TELEPORTER);
++    pPlayer->SendPreparedGossip(pPlayer);
++    return true;
++}
++
+ void AddSC_item_scripts()
+ {
+     Script* pNewScript = new Script;
+@@ -428,6 +461,11 @@ void AddSC_item_scripts()
+     pNewScript->pItemUse = &ItemUse_item_orb_of_draconic_energy;
+     pNewScript->RegisterSelf();
+ 
++    pNewScript = new Script;
++    pNewScript->Name = "item_pocket_teleporter";
++    pNewScript->pItemUse = &ItemUse_item_pocket_teleporter;
++    pNewScript->RegisterSelf();
++
+     RegisterSpellScript<AshbringerItemAura>("spell_ashbringer_item");
+ 
+     RegisterSpellScript<GDRChannel>("spell_gdr_channel");
+diff --git a/src/game/Entities/NPCHandler.cpp b/src/game/Entities/NPCHandler.cpp
+index 32ce33727..b5138de5f 100644
+--- a/src/game/Entities/NPCHandler.cpp
++++ b/src/game/Entities/NPCHandler.cpp
+@@ -393,6 +393,24 @@ void WorldSession::HandleGossipSelectOptionOpcode(WorldPacket& recv_data)
+         if (!sScriptDevAIMgr.OnGossipSelect(_player, pGo, sender, action, code.empty() ? nullptr : code.c_str()))
+             _player->OnGossipSelect(pGo, gossipListId);
+     }
++    else if (guid == _player->GetObjectGuid())
++    {
++        // only a menu the server opened on the player himself, never a spoofed reply to an NPC's
++        if (!_player->IsSelfGossipOpen())
++        {
++            DEBUG_LOG("WORLD: HandleGossipSelectOptionOpcode - %s has no gossip menu open on himself.", guid.GetString().c_str());
++            return;
++        }
++
++        if (_player->CanUseSelfGossip() != SPELL_CAST_OK)
++        {
++            _player->GetPlayerMenu()->CloseGossip();
++            SendNotification("You can't do that right now.");
++            return;
++        }
++
++        _player->OnGossipSelect(_player, gossipListId);
++    }
+ }
+ 
+ void WorldSession::HandleSpiritHealerActivateOpcode(WorldPacket& recv_data)
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index fcd446c66..0edeaac66 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -11528,6 +11528,8 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId, bool forceQu
+ 
+     m_playerMenu->GetGossipMenu().SetMenuId(menuId);
+ 
++    m_selfGossipOpen = pSource == this;
++
+     GossipMenuItemsMapBounds pMenuItemBounds = sObjectMgr.GetGossipMenuItemsMapBounds(menuId);
+ 
+     Gender gender = GENDER_MALE;
+@@ -11675,6 +11677,12 @@ void Player::PrepareGossipMenu(WorldObject* pSource, uint32 menuId, bool forceQu
+                     break;
+             }
+         }
++        else if (pSource == this)
++        {
++            // a menu opened on oneself has no NPC behind it: no vendors, trainers, quests...
++            if (gossipMenu.option_id != GOSSIP_OPTION_GOSSIP)
++                hasMenuItem = false;
++        }
+ 
+         if (hasMenuItem)
+         {
+@@ -11810,6 +11818,8 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId)
+             return;
+         }
+     }
++    else if (pSource == this && gossipOptionId != GOSSIP_OPTION_GOSSIP)
++        return;
+ 
+     GossipMenuItemData const* pMenuData = gossipmenu.GetItemData(gossipListId);
+     GossipMenuItemData menuData = {};
+@@ -11838,7 +11848,8 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId)
+             else if (menuData.m_gAction_menu < 0)
+             {
+                 m_playerMenu->CloseGossip();
+-                TalkedToCreature(pSource->GetEntry(), pSource->GetObjectGuid());
++                if (pSource != this)
++                    TalkedToCreature(pSource->GetEntry(), pSource->GetObjectGuid());
+             }
+ 
+             break;
+@@ -11966,9 +11977,24 @@ void Player::OnGossipSelect(WorldObject* pSource, uint32 gossipListId)
+             GetMap()->ScriptsStart(SCRIPT_TYPE_GOSSIP, menuData.m_gAction_script, pSource, this, Map::SCRIPT_EXEC_PARAM_UNIQUE_BY_SOURCE);
+         else if (pSource->GetTypeId() == TYPEID_GAMEOBJECT)
+             GetMap()->ScriptsStart(SCRIPT_TYPE_GOSSIP, menuData.m_gAction_script, this, pSource, Map::SCRIPT_EXEC_PARAM_UNIQUE_BY_TARGET);
++        else if (pSource == this)
++            GetMap()->ScriptsStart(SCRIPT_TYPE_GOSSIP, menuData.m_gAction_script, this, this, Map::SCRIPT_EXEC_PARAM_UNIQUE_BY_TARGET);
+     }
+ }
+ 
++SpellCastResult Player::CanUseSelfGossip() const
++{
++    if (!IsAlive())
++        return SPELL_FAILED_CASTER_DEAD;
++    if (IsInCombat())
++        return SPELL_FAILED_AFFECTING_COMBAT;
++    if (IsTaxiFlying())
++        return SPELL_FAILED_NOT_ON_TAXI;
++    if (InBattleGround())
++        return SPELL_FAILED_NOT_HERE;
++    return SPELL_CAST_OK;
++}
++
+ uint32 Player::GetGossipTextId(WorldObject* pSource) const
+ {
+     if (!pSource || pSource->GetTypeId() != TYPEID_UNIT)
+diff --git a/src/game/Entities/Player.h b/src/game/Entities/Player.h
+index 010b0034f..2363236f8 100644
+--- a/src/game/Entities/Player.h
++++ b/src/game/Entities/Player.h
+@@ -1216,6 +1216,11 @@ class Player : public Unit
+         uint32 GetGossipTextId(WorldObject* pSource) const;
+         uint32 GetDefaultGossipMenuForSource(WorldObject* pSource) const;
+ 
++        // A gossip menu the player opens on himself (an item such as the Pocket
++        // Teleporter): the client talks to the player's own guid.
++        bool IsSelfGossipOpen() const { return m_selfGossipOpen; }
++        SpellCastResult CanUseSelfGossip() const;
++
+         /*********************************************************/
+         /***                    QUEST SYSTEM                   ***/
+         /*********************************************************/
+@@ -2496,6 +2501,7 @@ class Player : public Unit
+         GridReference<Player> m_gridRef;
+         MapReference m_mapRef;
+         std::unique_ptr<PlayerMenu> m_playerMenu;
++        bool m_selfGossipOpen = false;
+ 
+ #ifdef BUILD_DEPRECATED_PLAYERBOT
+         PlayerbotAI* m_playerbotAI;
+-- 
+2.55.0
+

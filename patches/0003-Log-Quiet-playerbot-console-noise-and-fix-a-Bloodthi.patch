@@ -1,0 +1,100 @@
+From a70f7796a6771ff0d8264afcd1eff453da9124ca Mon Sep 17 00:00:00 2001
+From: nzkritik <sg1.kritik@gmail.com>
+Date: Tue, 15 Sep 2026 23:08:17 +1200
+Subject: [PATCH 03/11] Log: Quiet playerbot console noise and fix a
+ Bloodthirst false alarm
+
+With ~800 playerbots online the world console and Server.log were
+dominated by three harmless messages. They are now debug-level log
+lines in a filtered category, so they still exist for debugging but are
+hidden at the default LogLevel:
+
+- AbstractPathMovementGenerator::Initialize "Path empty for unit"
+  (PathMovementGenerator.cpp) - LOG_FILTER_AI_AND_MOVEGENSS
+- "is not moving but have spline movement enabled" (Object.cpp) -
+  LOG_FILTER_AI_AND_MOVEGENSS; the flag is still cleared as before
+- Player::AddCooldown "already existing cooldown" (Player.cpp) -
+  LOG_FILTER_SPELL_CAST; the existing cooldown is still kept
+
+Also fix, rather than hide, "Spell::EffectSchoolDMG: Spell N not handled
+in BTAura": the Bloodthirst block in Spell::DoAllEffectOnTarget matched
+on SpellFamilyFlags 0x2000000 alone, which Mortal Strike (every rank)
+and Shield Slam share. It now also requires SpellIconID 38, as the
+Bloodthirst damage code in SpellEffects.cpp already does. Only the four
+Bloodthirst ranks carry that icon, and they are exactly the four the
+switch handles, so an unmapped Bloodthirst rank still logs.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+---
+ src/game/Entities/Object.cpp                        | 4 +++-
+ src/game/Entities/Player.cpp                        | 4 +++-
+ src/game/MotionGenerators/PathMovementGenerator.cpp | 4 +++-
+ src/game/Spells/Spell.cpp                           | 7 +++++--
+ 4 files changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/src/game/Entities/Object.cpp b/src/game/Entities/Object.cpp
+index 6671a65d7..b3ca6834c 100644
+--- a/src/game/Entities/Object.cpp
++++ b/src/game/Entities/Object.cpp
+@@ -306,7 +306,9 @@ void Object::BuildMovementUpdate(ByteBuffer* data, uint8 updateFlags) const
+         MANGOS_ASSERT(unit);
+         if (unit->IsStopped() && unit->m_movementInfo.HasMovementFlag(MOVEFLAG_SPLINE_ENABLED))
+         {
+-            sLog.outError("%s is not moving but have spline movement enabled!", GetGuidStr().c_str());
++            // Debug-level: self-correcting (the flag is cleared right below) and
++            // raised constantly by playerbots, so not worth an error line each time.
++            DEBUG_FILTER_LOG(LOG_FILTER_AI_AND_MOVEGENSS, "%s is not moving but have spline movement enabled!", GetGuidStr().c_str());
+             ((Unit*)this)->m_movementInfo.RemoveMovementFlag(MovementFlags(MOVEFLAG_SPLINE_ENABLED | MOVEFLAG_FORWARD));
+         }
+ 
+diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
+index 3db88ad39..fcd446c66 100644
+--- a/src/game/Entities/Player.cpp
++++ b/src/game/Entities/Player.cpp
+@@ -20239,7 +20239,9 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
+         auto& cdData = cdDataItr->second;
+         if (!cdData->IsPermanent() && (!cdData->IsSpellCDExpired(GetMap()->GetCurrentClockTime()) || !cdData->IsCatCDExpired(GetMap()->GetCurrentClockTime())))
+         {
+-            sLog.outError("Player::AddCooldown> Spell(%u) try to add and already existing cooldown %u?", spellEntry.Id, forcedDuration);
++            // Debug-level: the existing cooldown is simply kept, and playerbots
++            // re-cast often enough that an error line each time was noise.
++            DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Player::AddCooldown> Spell(%u) try to add and already existing cooldown %u?", spellEntry.Id, forcedDuration);
+             return;
+         }
+         wasPermanent = cdData->IsPermanent();
+diff --git a/src/game/MotionGenerators/PathMovementGenerator.cpp b/src/game/MotionGenerators/PathMovementGenerator.cpp
+index d6c2b0e5e..f79fc3160 100644
+--- a/src/game/MotionGenerators/PathMovementGenerator.cpp
++++ b/src/game/MotionGenerators/PathMovementGenerator.cpp
+@@ -71,7 +71,9 @@ void AbstractPathMovementGenerator::Initialize(Unit& unit)
+ 
+     if (m_path.empty())
+     {
+-        sLog.outError("AbstractPathMovementGenerator::Initialize Path empty for unit name %s entry %u dbguid %u.", unit.GetName(), unit.GetEntry(), unit.GetDbGuid());
++        // Debug-level: playerbots hit this constantly and it is harmless, so at
++        // error level it buried the world console.
++        DEBUG_FILTER_LOG(LOG_FILTER_AI_AND_MOVEGENSS, "AbstractPathMovementGenerator::Initialize Path empty for unit name %s entry %u dbguid %u.", unit.GetName(), unit.GetEntry(), unit.GetDbGuid());
+         return;
+     }
+ 
+diff --git a/src/game/Spells/Spell.cpp b/src/game/Spells/Spell.cpp
+index bf5c5c578..4b2159ece 100644
+--- a/src/game/Spells/Spell.cpp
++++ b/src/game/Spells/Spell.cpp
+@@ -1296,8 +1296,11 @@ void Spell::DoAllEffectOnTarget(TargetInfo* target)
+         else
+             Unit::DealSpellDamage(affectiveCaster, &spellDamageInfo, true, m_resetLeash);
+ 
+-        // Bloodthirst
+-        if (m_spellInfo->SpellFamilyName == SPELLFAMILY_WARRIOR && m_spellInfo->SpellFamilyFlags & uint64(0x0000000002000000))
++        // Bloodthirst. Mortal Strike and Shield Slam share this family flag, so
++        // match the icon as well (as EffectSchoolDMG does) - without it every
++        // Mortal Strike or Shield Slam logged a "not handled in BTAura" error.
++        if (m_spellInfo->SpellFamilyName == SPELLFAMILY_WARRIOR && m_spellInfo->SpellIconID == 38
++                && m_spellInfo->SpellFamilyFlags & uint64(0x0000000002000000))
+         {
+             uint32 BTAura = 0;
+             switch (m_spellInfo->Id)
+-- 
+2.55.0
+
