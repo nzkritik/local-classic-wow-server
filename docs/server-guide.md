@@ -344,7 +344,8 @@ minutes on 24 threads, and generating the movement maps takes hours.
   data, the databases, and the build.
 
 Or skip building: the release packages on GitHub hold ready-built servers for
-Linux and Windows, with their own README.
+Linux and Windows, with their own README. The Linux package wants a recent
+distribution; its README explains how to use it on an older one.
 
 ### Layout
 

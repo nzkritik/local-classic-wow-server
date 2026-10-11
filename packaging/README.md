@@ -14,7 +14,9 @@ packaging/windows/make-package.sh       # dist/local-classic-wow-server-windows-
 ```
 
 The Linux package is made from `server/` (the build's `make install`), so
-build first. See [windows/README.md](windows/README.md) for the Windows build
+build first. Its binaries need the build machine's glibc or newer, so the
+package prefers a recent distribution; `REQUIRES-GLIBC` records the minimum
+and the package README explains how to build the binaries on an older one. See [windows/README.md](windows/README.md) for the Windows build
 machine.
 
 | Script | What it does |

@@ -2,10 +2,11 @@
 # Make the Linux release package, dist/local-classic-wow-server-linux-x64.tar.zst,
 # from an installed build and the dump from make-db-dump.sh.
 #
-#   SERVER_DIR=build-portable/install packaging/linux/make-package.sh
+#   packaging/linux/make-package.sh
 #
-# SERVER_DIR defaults to server/, but a release should use the portable build
-# (build-portable.sh): one made on a rolling distribution needs its glibc.
+# SERVER_DIR picks another install than server/. The binaries need the glibc
+# of the machine that built them or newer; REQUIRES-GLIBC in the package says
+# which, and its README tells users of older systems how to build their own.
 #
 # The package holds no game data and no Warden modules; check_tree refuses
 # to finish if any slipped in.

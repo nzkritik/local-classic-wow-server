@@ -14,11 +14,14 @@ This project is not affiliated with Blizzard Entertainment.
 
 Requirements
 ------------
-x86_64 Linux with glibc 2.36 or newer (Debian 12, Ubuntu 22.04, Fedora 37
-and later; the exact minimum is in REQUIRES-GLIBC), OpenSSL 3, zlib, the
-MariaDB client library (libmariadb.so.3) and curl. Each terminal step below
-runs in the foreground; use one terminal per server, or a panel such as
-wowadmin (https://github.com/nzkritik/wowadmin).
+A recent x86_64 Linux is preferred: the binaries were built on a
+rolling-release distribution and need its glibc version or newer (the
+minimum is in REQUIRES-GLIBC; "ldd --version" shows yours). On an older
+system, see "Older Linux" below. Also needed: OpenSSL 3, zlib, the MariaDB
+client library (libmariadb.so.3) and curl.
+
+Each terminal step below runs in the foreground; use one terminal per server,
+or a panel such as wowadmin (https://github.com/nzkritik/wowadmin).
 
 First run
 ---------
@@ -58,6 +61,40 @@ To play from other computers, set the realm's LAN address and open ports
 3724 and 8085 in the firewall:
   Database/mariadb/bin/mariadb -h127.0.0.1 -uroot -pmangos classicrealmd \
     -e "UPDATE realmlist SET address='<this PC's LAN IP>' WHERE id=1"
+
+Older Linux
+-----------
+If ./start-realm.sh fails with "version `GLIBC_2.xx' not found", build the
+server on that machine and put its binaries into this package. Everything
+else here (scripts, settings, the database dump) stays the same.
+
+Needs CMake 3.16+, a C++20 compiler (GCC 11+ or Clang 14+), Boost 1.70+ with
+static libraries, OpenSSL 3, the MariaDB client library and zlib:
+
+  Debian / Ubuntu:
+    sudo apt install build-essential cmake git libssl-dev zlib1g-dev \
+      libbz2-dev libmariadb-dev libmariadb-dev-compat libboost-system-dev \
+      libboost-program-options-dev libboost-thread-dev libboost-regex-dev \
+      libboost-serialization-dev libboost-filesystem-dev
+  Fedora:
+    sudo dnf install gcc-c++ cmake git openssl-devel zlib-devel bzip2-devel \
+      mariadb-connector-c-devel boost-devel boost-static
+
+Then build the release's source (the tag in VERSION) and copy the results in:
+
+  git clone --recurse-submodules --branch <VERSION> \
+    https://github.com/nzkritik/local-classic-wow-server.git src
+  cd src
+  mkdir -p core/src/modules && ln -s ../../../playerbots core/src/modules/PlayerBots
+  cmake -S core -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/server" \
+    -DBUILD_PLAYERBOTS=ON -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PWD/core/src/modules/PlayerBots" \
+    -DBUILD_AHBOT=ON -DBUILD_SCRIPTDEV=ON -DBUILD_EXTRACTORS=ON -DBUILD_METRICS=ON -DPCH=ON
+  make -C build -j"$(nproc)" && make -C build install
+  cp server/bin/mangosd server/bin/realmd /path/to/this/package/bin/
+  cp server/bin/tools/{ad,vmap_extractor,vmap_assembler,MoveMapGen} /path/to/this/package/bin/tools/
+
+The build takes 5-30 minutes depending on the machine. The rest of this
+README then applies unchanged.
 
 Files
 -----
