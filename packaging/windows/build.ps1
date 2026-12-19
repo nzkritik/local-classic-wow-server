@@ -46,4 +46,28 @@ if ($Reconfigure -or -not (Test-Path "$build\CMakeCache.txt")) {
 
 Invoke-Checked $cmake @('--build', $build, '--config', 'Release', '--parallel')
 Invoke-Checked $cmake @('--install', $build, '--config', 'Release')
+
+# The Visual C++ runtime, app-local: every runtime DLL that an installed .exe or
+# .dll imports is copied next to it (tools\ too), so the package runs without
+# the VC++ Redistributable. Microsoft allows this for the files in the
+# redistributable folder (see redist.txt in the VS install). The newest
+# redistributable is used: the runtime is backward compatible with older
+# toolsets, never forward.
+$crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory |
+    Sort-Object { [version]($_.FullName -replace '.*\\MSVC\\([\d.]+)\\.*', '$1') } | Select-Object -Last 1
+if (-not $crt) { throw "no VC++ redistributable folder under $vs\VC\Redist\MSVC" }
+$dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+$available = @{}
+Get-ChildItem $crt.FullName -Filter *.dll | ForEach-Object { $available[$_.Name.ToLower()] = $_.FullName }
+foreach ($dir in @($inst, "$inst\tools")) {
+    $needed = @{}
+    Get-ChildItem $dir -File | Where-Object { $_.Extension -in '.exe', '.dll' } | ForEach-Object {
+        & $dumpbin.FullName /nologo /dependents $_.FullName |
+            ForEach-Object { $_.Trim().ToLower() } |
+            Where-Object { $available.ContainsKey($_) } |
+            ForEach-Object { $needed[$_] = $true }
+    }
+    foreach ($dll in $needed.Keys) { Copy-Item $available[$dll] $dir -Force }
+    "VC++ runtime into ${dir}: $(($needed.Keys | Sort-Object) -join ', ') (from $($crt.FullName))"
+}
 'BUILD OK'

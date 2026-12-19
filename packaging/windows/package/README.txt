@@ -14,10 +14,11 @@ This project is not affiliated with Blizzard Entertainment.
 
 First run
 ---------
-1. Install the Microsoft Visual C++ 2017-2026 Redistributable (x64).
-2. Run "0 - Extract game data.bat" and give it your client folder. It writes
+Nothing needs installing: the Microsoft Visual C++ runtime is included.
+
+1. Run "0 - Extract game data.bat" and give it your client folder. It writes
    dbc, maps, vmaps, mmaps and Cameras here. The movement maps take hours.
-3. Run "1 - Setup database.bat". It downloads MariaDB 12.3.2 from
+2. Run "1 - Setup database.bat". It downloads MariaDB 12.3.2 from
    archive.mariadb.org (checked against a fixed SHA-256), creates the
    database in database\data and imports the realm (several minutes).
 

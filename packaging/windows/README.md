@@ -25,6 +25,10 @@ packaging/windows/make-package.sh
   runtime-link=shared variant=release`).
 - OpenSSL 3 and the MySQL client come from the core (`dep/lib/x64_Release`)
   and are installed next to the exes.
+- The Visual C++ runtime DLLs the exes and DLLs import (found with
+  `dumpbin /dependents`) are copied next to them from the newest
+  `VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT`, so the package needs no
+  Redistributable. `make-package.sh` refuses a `build-win/` without them.
 
 The copies in `C:\Build\mangos-classic` only mirror this checkout: every run
 resets them to what was sent. Never edit there.

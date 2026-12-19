@@ -47,9 +47,9 @@ the server needs. This project is not affiliated with Blizzard Entertainment.
 Each [GitHub release](https://github.com/nzkritik/local-classic-wow-server/releases)
 has two portable packages. Unpack one into any folder and run it from there:
 the whole server (binaries, settings, database, extracted game data) lives in
-that one folder. The Linux package needs nothing installed and no
-administrator rights; the Windows one needs the Microsoft Visual C++
-Redistributable (x64), which most Windows PCs already have.
+that one folder. Neither needs anything installed or administrator rights:
+the Windows package carries the Microsoft Visual C++ runtime next to its
+programs.
 
 | Package | For | Size |
 | --- | --- | --- |
@@ -102,7 +102,8 @@ listens on port 3724.
 
 The containers have no game data, so the world server was only checked to
 load (`mangosd --version`); a full run with extracted data is done on a real
-machine. The Windows package was tested in a Windows 11 VM.
+machine. The Windows package was tested in a Windows 11 VM, including under
+[wowadmin](https://github.com/nzkritik/wowadmin).
 
 To make the packages yourself, see [packaging](packaging/README.md):
 `packaging/linux/build-portable.sh` needs Podman or Docker, but only to build.
@@ -135,11 +136,11 @@ through each step. Prefer not to build? See [Download and run](#download-and-run
 
 ## ToDo
 
-- [ ] **Windows: bundle the Visual C++ runtime.** Ship `vcruntime140.dll`,
-  `vcruntime140_1.dll` and `msvcp140.dll` next to `mangosd.exe` and
-  `realmd.exe` (Microsoft allows this "app-local" deployment), so the
-  Windows package no longer needs the Redistributable installed and is as
-  self-contained as the Linux one. Needs a rebuild in the Windows VM.
+- [x] **Windows: bundle the Visual C++ runtime.** `vcruntime140.dll`,
+  `vcruntime140_1.dll` and `msvcp140.dll` ship next to the programs (and the
+  extractors in `tools\`), so the Windows package no longer needs the
+  Redistributable. A dependency check confirmed every DLL the servers, tools
+  and the downloaded MariaDB import is bundled or part of Windows.
 - [ ] **Windows: console options.** Today each `.bat` opens its own console
   window. Possible options:
   - one `Start realm.bat` that opens a single Windows Terminal window with a

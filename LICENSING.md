@@ -15,10 +15,17 @@ the GPL with the exact source: each release tag pins the submodules it was
 built from. MIT code may be combined into a GPL program, so the MIT parts stay
 MIT on their own and are covered by the GPL as part of the binary.
 
-**Release packages** also carry OpenSSL (Apache-2.0), the MySQL client
-library (GPL-2.0 with the FOSS exception) and statically linked Boost
-(BSL-1.0); their texts are in `LICENSES/` and go into every package. MariaDB
-itself is never shipped: the packages download it from mariadb.org.
+**Release packages** also carry OpenSSL (Apache-2.0) and statically linked
+Boost (BSL-1.0); their texts are in `LICENSES/` and go into every package.
+MariaDB itself is never shipped: the packages download it from mariadb.org.
+
+- The **Windows** package carries the MySQL client library (GPL-2.0 with the
+  FOSS exception) and the Microsoft Visual C++ runtime (`vcruntime140.dll`,
+  `vcruntime140_1.dll`, `msvcp140.dll`), redistributed app-local under the
+  Visual Studio licence's terms for its redistributable files.
+- The **Linux** package carries, from AlmaLinux 9, the MariaDB Connector/C
+  client library and `libcrypt.so.1` (both LGPL-2.1+) and ICU 67 (Unicode
+  licence), with their licence texts in `lib/licenses/`.
 
 **Not included, ever:** the World of Warcraft client and anything extracted
 or built from it (`*.MPQ` including this realm's `patch-3.MPQ`, `dbc`, `maps`,

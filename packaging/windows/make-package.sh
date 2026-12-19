@@ -25,6 +25,9 @@ fi
 rm -rf "$PKG"; mkdir -p "$PKG/tools" "$PKG/database/sql"
 cp "$WIN"/*.exe "$WIN"/*.dll "$WIN"/*.conf.dist "$PKG/"
 for t in ad.exe vmap_extractor.exe vmap_assembler.exe MoveMapGen.exe offmesh.txt; do cp "$WIN/tools/$t" "$PKG/tools/"; done
+cp "$WIN"/tools/*.dll "$PKG/tools/" 2>/dev/null || true   # app-local VC++ runtime for the tools
+# the VC++ runtime ships app-local (build.ps1); refuse a build without it
+ls "$WIN"/vcruntime140*.dll >/dev/null 2>&1 || die "build-win/ has no VC++ runtime DLLs: rebuild with build-windows.sh."
 cp "$REPO/core/contrib/extractor_scripts/config.json" "$PKG/tools/config.json"
 release_confs "$WIN" "$PKG"
 cp "$DIST"/sql/*.sql "$PKG/database/sql/"

@@ -45,6 +45,12 @@ userns=(); [[ $ENGINE == *podman ]] && userns=(--userns=keep-id)
     cp -L /usr/lib64/libssl.so.3 /usr/lib64/libcrypto.so.3 /out/server/lib/openssl/
     cp -L /usr/lib64/ossl-modules/legacy.so /out/server/lib/openssl/ossl-modules/
     cp -L /usr/lib64/libcrypt.so.1 /out/server/lib/compat/
+    # their licence texts (OpenSSL'"'"'s Apache-2.0 is in LICENSES/ already)
+    mkdir -p /out/server/lib/licenses
+    cp /usr/share/licenses/libicu/LICENSE /out/server/lib/licenses/ICU-LICENSE.txt
+    cp /usr/share/licenses/mariadb-connector-c/COPYING.LIB /out/server/lib/licenses/mariadb-connector-c-LGPL-2.1.txt
+    cp /usr/share/licenses/libxcrypt/COPYING.LIB /out/server/lib/licenses/libxcrypt-LGPL-2.1.txt
+    cp /usr/share/licenses/libxcrypt/LICENSING /out/server/lib/licenses/libxcrypt-LICENSING.txt
     # strip first: stripping after patchelf can break the binaries
     strip /out/server/bin/{mangosd,realmd} /out/server/bin/tools/{ad,vmap_extractor,vmap_assembler,MoveMapGen}
     for f in /out/server/bin/mangosd /out/server/bin/realmd; do
