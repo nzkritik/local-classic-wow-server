@@ -40,7 +40,7 @@ the server needs. This project is not affiliated with Blizzard Entertainment.
 | `patches/` | The core commits as patch files, for applying to another CMaNGOS checkout |
 | `docs/` | Realm guide, playerbots guide, item mechanics, teleport gazetteer |
 | `tools/` | Portable MariaDB, database setup, game-data extraction, repository checks |
-| `packaging/` | Release packages for Linux and Windows (no game data) |
+| `packaging/` | Release packages for Linux and Windows (no game data), and the compiled wowadmin |
 
 ## Download and run (no build)
 
@@ -71,6 +71,40 @@ cd local-classic-wow-server-linux-x64
 ```
 
 On Windows, run the numbered `.bat` files in order.
+
+### Optional: the wowadmin control panel
+
+The release also has [wowadmin](https://github.com/nzkritik/wowadmin), a
+control panel in your browser, compiled and set up for these packages:
+
+| Archive | For | Size |
+| --- | --- | --- |
+| `wowadmin-linux-x64.tar.zst` | the Linux package (glibc 2.34+) | 8 MB |
+| `wowadmin-windows-x64.zip` | the Windows package | 9 MB |
+
+Unpack it **into** the realm's package folder, so you get a `wowadmin`
+folder next to the realm's files, do the realm's first-run steps (game data,
+database), then run `wowadmin/wowadmin` or `wowadmin\wowadmin.exe`. It
+opens at `http://127.0.0.1:8090` and can:
+- start MariaDB, the realm server and the world server in order, each once
+  the previous one is ready, and stop them in reverse
+- show each server's console live and send world console commands
+  (`account create NAME PASSWORD`, …)
+- list who is online, bots included, and the accounts
+- edit the `.conf` files
+- switch the realm between "this PC only" and "open to LAN" (realm address
+  and firewall; Windows asks for administrator rights, Linux needs UFW's
+  helper or the ports opened by hand)
+
+No Python or anything else to install. Closing the panel leaves the realm
+running; start wowadmin again and it picks the servers and their consoles
+back up. The `README.txt` in the archive has the details. Tested with the
+full realm (MariaDB, realmd, mangosd with playerbots) on Windows 11 and on
+Fedora 45: start, console commands, the panel killed and restarted while the
+realm runs, and a clean stop of every server.
+
+Windows may say wowadmin.exe is from an unknown publisher, since the build
+isn't code-signed: "More info" > "Run anyway".
 
 ### How the Linux package stays portable
 
@@ -147,16 +181,14 @@ through each step. Prefer not to build? See [Download and run](#download-and-run
     tab (or split pane) per server via `wt.exe`, falling back to separate
     console windows where Windows Terminal isn't installed (some Windows 10);
   - the database run hidden in the background, since nobody types into it;
-  - a small server manager (start/stop/status, world console in the window);
-    see the bundled wowadmin item below.
-- [ ] **Bundle wowadmin in the release** *(work in progress)*. Ship a
-  compiled [wowadmin](https://github.com/nzkritik/wowadmin) in each package:
-  a single executable per platform (PyInstaller or Nuitka, so no Python
-  install is needed), with a `wowadmin.toml` already set up for that
-  package's layout: the portable MariaDB, `realmd`/`mangosd` and their
-  `.conf` files, ports, and `.bat` vs shell start-up on Windows and Linux.
-  Unpack, run wowadmin, and start, stop and watch the whole realm from one
-  browser tab.
+  - a small server manager (start/stop/status, world console in the window):
+    done as the optional wowadmin archive, see below.
+- [x] **Bundle wowadmin in the release.** A compiled
+  [wowadmin](https://github.com/nzkritik/wowadmin) per platform
+  (PyInstaller, no Python needed) with a `wowadmin.toml` set up for that
+  package, as separate release archives that unpack into the package folder;
+  see [the control panel](#optional-the-wowadmin-control-panel). Built by
+  `packaging/wowadmin/build-wowadmin.sh`.
 - [ ] **Optional ready-made database.** A larger package variant that
   includes MariaDB and an already-imported database (zipped data folder), so
   the first run skips the ~400 MB download and the several-minute import.

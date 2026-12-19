@@ -1,0 +1,118 @@
+# wowadmin for the Linux package of local-classic-wow-server.
+#
+# Unpack wowadmin into the package folder, so this file sits in
+# <package>/wowadmin/. Every path below is relative to that, so the folder
+# can live anywhere. Run ./wowadmin/wowadmin; the panel opens in your browser.
+
+[vars]
+root        = "${config_dir}/.."
+bot_pattern = "RNDBOT%"
+
+[app]
+bind = "127.0.0.1"     # this PC only: the panel has no login
+port = 8090
+shutdown_delay   = 1
+shutdown_timeout = 300
+autostart = false
+
+[branding]
+title        = "Local Classic — Server Control"
+console_hint = "server info    (↑/↓ for history — sent to the world console)"
+[branding.theme]
+accent = "#6fbf73"
+
+[realm]
+name         = "Local Classic"
+id           = 1
+realm_port   = 3724
+world_port   = 8085
+server_build = "1.12.1 build 5875"
+
+[database]
+enabled  = true
+client   = "${root}/Database/mariadb/bin/mariadb"
+host     = "127.0.0.1"
+port     = 3306
+user     = "mangos"
+password = "mangos"    # the package's default, reachable from this PC only
+database = "classiccharacters"
+server   = "mysql"
+interval = 15.0
+default_filter = "Online Players"
+count_query = "SELECT COUNT(*) AS Online FROM classiccharacters.characters WHERE online = 1"
+[database.filters]
+"Online Players" = '''
+SELECT c.name AS Name, acc.username AS Account, c.level AS Lvl,
+       c.race AS Race, c.class AS Class, c.`zone` AS Zone
+  FROM classiccharacters.characters c
+  JOIN classicrealmd.account acc ON c.account = acc.id
+ WHERE c.online = 1 AND acc.username NOT LIKE '${bot_pattern}'
+ ORDER BY c.level DESC LIMIT 200'''
+"Online Bots" = { needs_bots = true, sql = '''
+SELECT c.name AS Name, acc.username AS Account, c.level AS Lvl,
+       c.race AS Race, c.class AS Class, c.`zone` AS Zone
+  FROM classiccharacters.characters c
+  JOIN classicrealmd.account acc ON c.account = acc.id
+ WHERE c.online = 1 AND acc.username LIKE '${bot_pattern}'
+ ORDER BY c.level DESC LIMIT 200''' }
+"Accounts" = '''
+SELECT a.id AS Id, a.username AS Account, a.gmlevel AS GM, a.joindate AS Joined
+  FROM classicrealmd.account a
+ WHERE a.username NOT LIKE '${bot_pattern}'
+ ORDER BY a.id LIMIT 200'''
+
+# The servers start through the package's own scripts, which pick the
+# system's or the bundled libraries (portable-env.sh) and then exec the real
+# program; match_executable is that program, for finding it again later.
+# Run ./get-mariadb.sh and ./setup-db.sh once before starting MariaDB here.
+[servers.mysql]
+display_name     = "MariaDB"
+executable       = "${root}/mariadb.sh"
+args             = ["start"]
+match_executable = "${root}/Database/mariadb/bin/mariadbd"
+working_dir      = "${root}"
+ready_port       = 3306
+ready_timeout    = 120.0
+
+[servers.realm]
+display_name     = "Realm Server"
+executable       = "${root}/start-realm.sh"
+match_executable = "${root}/bin/realmd"
+working_dir      = "${root}/bin"
+ready_port       = 3724
+ready_timeout    = 60.0
+retry_delay      = 3.0
+max_retries      = 5
+
+[servers.world]
+display_name     = "World Server"
+executable       = "${root}/start-world.sh"
+match_executable = "${root}/bin/mangosd"
+working_dir      = "${root}/bin"
+console          = true
+ready_pattern    = "World initialized"
+ready_timeout    = 900.0
+stop_console_command = "server shutdown {delay}"
+
+[configs]
+enabled = true
+backup  = true
+[configs.files]
+"mangosd.conf"     = "${root}/etc/mangosd.conf"
+"realmd.conf"      = "${root}/etc/realmd.conf"
+"aiplayerbot.conf" = "${root}/etc/aiplayerbot.conf"
+"ahbot.conf"       = "${root}/etc/ahbot.conf"
+
+# "Open to LAN" sets the realm's address. The firewall needs root, which the
+# panel never has: with UFW, install the helper once and uncomment the three
+# firewall_* lines below; otherwise open TCP 3724 and 8085 yourself.
+[network]
+enabled        = true
+address_query  = "SELECT address FROM classicrealmd.realmlist WHERE id = 1"
+address_update = "UPDATE classicrealmd.realmlist SET address = '{address}' WHERE id = 1"
+local_address  = "127.0.0.1"
+ports          = [3724, 8085]
+firewall_hint  = "sudo wowadmin/tools/install-firewall-helper.sh --ports {ports}  (UFW), then enable firewall_* in wowadmin/wowadmin.toml"
+# firewall_open   = ["sudo", "-n", "/usr/local/sbin/wowadmin-firewall", "open"]
+# firewall_close  = ["sudo", "-n", "/usr/local/sbin/wowadmin-firewall", "close"]
+# firewall_status = ["/usr/local/sbin/wowadmin-firewall", "status"]

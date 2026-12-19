@@ -28,6 +28,7 @@ machine.
 | --- | --- |
 | `make-db-dump.sh` | Runs a throwaway MariaDB on 127.0.0.1:3307 (data under `build/`), installs the stock world from `world-db/` and this realm's `sql/`, removes the installer's test accounts, and dumps the four databases. The realm's own database is never touched |
 | `common.sh` | Shared: the release `.conf` files (`config/*.overrides` over the build's `.conf.dist`, with Warden off), licence texts, and a final check that refuses game data in a package |
+| `wowadmin/build-wowadmin.sh` | Compiles [wowadmin](https://github.com/nzkritik/wowadmin) with PyInstaller (Linux in an AlmaLinux 9 container, Windows on the build machine with a portable Python) and makes `dist/wowadmin-linux-x64.tar.zst` and `dist/wowadmin-windows-x64.zip`, each with this realm's `wowadmin-*.toml` |
 | `linux/build-portable.sh` | Builds in the `linux/Containerfile` image, bundles libraries, sets RUNPATH, then runs `make-package.sh` |
 | `linux/make-package.sh` | The Linux package; `linux/package/` holds its README and start scripts |
 | `windows/` | The Windows build over SSH and the Windows package |

@@ -1,0 +1,114 @@
+# wowadmin for the Windows package of local-classic-wow-server.
+#
+# Unzip wowadmin into the package folder, so this file sits in
+# <package>\wowadmin\. Every path below is relative to that, so the folder
+# can live anywhere. Run wowadmin.exe; the panel opens in your browser.
+
+[vars]
+root        = "${config_dir}/.."
+bot_pattern = "RNDBOT%"
+
+[app]
+bind = "127.0.0.1"     # this PC only: the panel has no login
+port = 8090
+shutdown_delay   = 1
+shutdown_timeout = 300
+autostart = false
+
+[branding]
+title        = "Local Classic — Server Control"
+console_hint = "server info    (↑/↓ for history — sent to the world console)"
+[branding.theme]
+accent = "#6fbf73"
+
+[realm]
+name         = "Local Classic"
+id           = 1
+realm_port   = 3724
+world_port   = 8085
+server_build = "1.12.1 build 5875"
+
+[database]
+enabled  = true
+client   = "${root}/database/mariadb/bin/mariadb.exe"
+host     = "127.0.0.1"
+port     = 3306
+user     = "mangos"
+password = "mangos"    # the package's default, reachable from this PC only
+database = "classiccharacters"
+server   = "mysql"
+interval = 15.0
+default_filter = "Online Players"
+count_query = "SELECT COUNT(*) AS Online FROM classiccharacters.characters WHERE online = 1"
+[database.filters]
+"Online Players" = '''
+SELECT c.name AS Name, acc.username AS Account, c.level AS Lvl,
+       c.race AS Race, c.class AS Class, c.`zone` AS Zone
+  FROM classiccharacters.characters c
+  JOIN classicrealmd.account acc ON c.account = acc.id
+ WHERE c.online = 1 AND acc.username NOT LIKE '${bot_pattern}'
+ ORDER BY c.level DESC LIMIT 200'''
+"Online Bots" = { needs_bots = true, sql = '''
+SELECT c.name AS Name, acc.username AS Account, c.level AS Lvl,
+       c.race AS Race, c.class AS Class, c.`zone` AS Zone
+  FROM classiccharacters.characters c
+  JOIN classicrealmd.account acc ON c.account = acc.id
+ WHERE c.online = 1 AND acc.username LIKE '${bot_pattern}'
+ ORDER BY c.level DESC LIMIT 200''' }
+"Accounts" = '''
+SELECT a.id AS Id, a.username AS Account, a.gmlevel AS GM, a.joindate AS Joined
+  FROM classicrealmd.account a
+ WHERE a.username NOT LIKE '${bot_pattern}'
+ ORDER BY a.id LIMIT 200'''
+
+# Run "1 - Setup database.bat" once before starting MariaDB from here.
+[servers.mysql]
+display_name  = "MariaDB"
+executable    = "${root}/database/mariadb/bin/mariadbd.exe"
+args          = ["--defaults-file=${root}/database/data/my.ini",
+                 "--datadir=${root}/database/data", "--console"]
+working_dir   = "${root}/database"
+ready_port    = 3306
+ready_timeout = 120.0
+# No stop_command: wowadmin stops MariaDB with Ctrl+Break, a clean shutdown.
+
+[servers.realm]
+display_name  = "Realm Server"
+executable    = "${root}/realmd.exe"
+args          = ["-c", "realmd.conf"]
+working_dir   = "${root}"
+ready_port    = 3724
+ready_timeout = 60.0
+retry_delay   = 3.0
+max_retries   = 5
+
+[servers.world]
+display_name  = "World Server"
+executable    = "${root}/mangosd.exe"
+args          = ["-c", "mangosd.conf", "-a", "ahbot.conf", "-p", "aiplayerbot.conf"]
+working_dir   = "${root}"
+console       = true
+ready_pattern = "World initialized"
+ready_timeout = 900.0
+stop_console_command = "server shutdown {delay}"
+
+[configs]
+enabled = true
+backup  = true
+[configs.files]
+"mangosd.conf"     = "${root}/mangosd.conf"
+"realmd.conf"      = "${root}/realmd.conf"
+"aiplayerbot.conf" = "${root}/aiplayerbot.conf"
+"ahbot.conf"       = "${root}/ahbot.conf"
+
+# "Open to LAN" sets the realm's address and adds one firewall rule (TCP 3724
+# and 8085, local network only); Windows asks for administrator rights.
+[network]
+enabled        = true
+address_query  = "SELECT address FROM classicrealmd.realmlist WHERE id = 1"
+address_update = "UPDATE classicrealmd.realmlist SET address = '{address}' WHERE id = 1"
+local_address  = "127.0.0.1"
+ports          = [3724, 8085]
+firewall_open   = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${config_dir}/tools/wowadmin-firewall.ps1", "open", "3724,8085"]
+firewall_close  = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${config_dir}/tools/wowadmin-firewall.ps1", "close", "3724,8085"]
+firewall_status = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${config_dir}/tools/wowadmin-firewall.ps1", "status", "3724,8085"]

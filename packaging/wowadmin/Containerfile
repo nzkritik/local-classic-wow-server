@@ -1,0 +1,4 @@
+# Linux build image for the compiled wowadmin (build-wowadmin.sh). AlmaLinux 9,
+# so the result needs glibc 2.34+, like the realm's Linux package.
+FROM docker.io/library/almalinux:9
+RUN dnf -y install python3.12 python3.12-pip binutils && dnf clean all
