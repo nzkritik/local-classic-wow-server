@@ -7,7 +7,11 @@
 #   lib/compat   libcrypt.so.1 for the portable MariaDB, on systems without it
 _pkg=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 _add=
-_crypto=$(ldd "$_pkg/bin/realmd" 2>/dev/null | awk '$1 == "libcrypto.so.3" && $3 ~ /^\// {print $3}')
+# Which libcrypto.so.3 the system would give the servers: asked of the bundled
+# libmariadb (no RUNPATH, so it resolves like they do), not of bin/realmd. ldd
+# runs its target's path in a command line for a moment, and a panel scanning
+# for "a process running bin/realmd" then mistakes ldd for the realm server.
+_crypto=$(ldd "$_pkg/lib/libmariadb.so.3" 2>/dev/null | awk '$1 == "libcrypto.so.3" && $3 ~ /^\// {print $3}')
 _sysok=
 if [ -n "$_crypto" ]; then
     for _m in "${_crypto%/*}/ossl-modules/legacy.so" "${_crypto%/*}/openssl-3/ossl-modules/legacy.so"; do
