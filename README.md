@@ -146,8 +146,16 @@ through each step. Prefer not to build? See [Download and run](#download-and-run
     tab (or split pane) per server via `wt.exe`, falling back to separate
     console windows where Windows Terminal isn't installed (some Windows 10);
   - the database run hidden in the background, since nobody types into it;
-  - a small server manager (start/stop/status, world console in the window),
-    as a Windows build of [wowadmin](https://github.com/nzkritik/wowadmin).
+  - a small server manager (start/stop/status, world console in the window);
+    see the bundled wowadmin item below.
+- [ ] **Bundle wowadmin in the release** *(work in progress)*. Ship a
+  compiled [wowadmin](https://github.com/nzkritik/wowadmin) in each package:
+  a single executable per platform (PyInstaller or Nuitka, so no Python
+  install is needed), with a `wowadmin.toml` already set up for that
+  package's layout: the portable MariaDB, `realmd`/`mangosd` and their
+  `.conf` files, ports, and `.bat` vs shell start-up on Windows and Linux.
+  Unpack, run wowadmin, and start, stop and watch the whole realm from one
+  browser tab.
 - [ ] **Optional ready-made database.** A larger package variant that
   includes MariaDB and an already-imported database (zipped data folder), so
   the first run skips the ~400 MB download and the several-minute import.
