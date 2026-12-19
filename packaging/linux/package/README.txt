@@ -14,11 +14,13 @@ This project is not affiliated with Blizzard Entertainment.
 
 Requirements
 ------------
-A recent x86_64 Linux is preferred: the binaries were built on a
-rolling-release distribution and need its glibc version or newer (the
-minimum is in REQUIRES-GLIBC; "ldd --version" shows yours). On an older
-system, see "Older Linux" below. Also needed: OpenSSL 3, zlib, the MariaDB
-client library (libmariadb.so.3) and curl.
+Any x86_64 Linux with glibc 2.34 or newer: Ubuntu 22.04+, Debian 12+,
+Fedora 35+, RHEL/Alma/Rocky 9+, Arch, Linux Mint 21+ and the like
+("ldd --version" shows yours; REQUIRES-GLIBC has the exact minimum). Nothing
+needs installing: the MariaDB client library is in lib/, and the system's
+OpenSSL 3 is used when there is one, else the copy in lib/openssl. zlib and
+curl (both present on practically every system) are the only other needs.
+On an older system, see "Older Linux" below.
 
 Each terminal step below runs in the foreground; use one terminal per server,
 or a panel such as wowadmin (https://github.com/nzkritik/wowadmin).

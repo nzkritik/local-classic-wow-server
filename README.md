@@ -42,7 +42,72 @@ the server needs. This project is not affiliated with Blizzard Entertainment.
 | `tools/` | Portable MariaDB, database setup, game-data extraction, repository checks |
 | `packaging/` | Release packages for Linux and Windows (no game data) |
 
-## Quick start (Linux)
+## Download and run (no build)
+
+Each [GitHub release](https://github.com/nzkritik/local-classic-wow-server/releases)
+has two portable packages. Unpack one into any folder and run it from there:
+the whole server (binaries, settings, database, extracted game data) lives in
+that one folder. The Linux package needs nothing installed and no
+administrator rights; the Windows one needs the Microsoft Visual C++
+Redistributable (x64), which most Windows PCs already have.
+
+| Package | For | Size |
+| --- | --- | --- |
+| `local-classic-wow-server-linux-x64.tar.zst` | Any x86_64 Linux with glibc 2.34+ (Ubuntu 22.04+, Debian 12+, Fedora 35+, RHEL/Alma/Rocky 9+, Arch, Mint 21+) | 37 MB |
+| `local-classic-wow-server-windows-x64.zip` | Windows 10 and 11, 64-bit | 31 MB |
+
+Neither includes game data or MariaDB: the first steps extract the data from
+your own client and download a portable MariaDB (about 400 MB, SHA-256
+checked). The `README.txt` inside each package has the steps.
+
+```bash
+tar --zstd -xf local-classic-wow-server-linux-x64.tar.zst
+cd local-classic-wow-server-linux-x64
+./extract-data.sh /path/to/WoW       # your client's data into bin/ (hours)
+./get-mariadb.sh && ./mariadb.sh start   # then, in other terminals:
+./setup-db.sh
+./start-realm.sh
+./start-world.sh
+```
+
+On Windows, run the numbered `.bat` files in order.
+
+### How the Linux package stays portable
+
+It is built in an AlmaLinux 9 container, so its binaries need nothing newer
+than glibc 2.34. Libraries that distributions don't all ship come with it, and
+`portable-env.sh` picks between the system's and the bundled ones at start-up:
+
+| Library | Used |
+| --- | --- |
+| MariaDB client (`libmariadb.so.3`), ICU 67 | Always the bundled copy (`lib/`) |
+| OpenSSL 3 + its legacy provider | The system's when it has both, so security updates come with the distribution; otherwise the bundled copy (`lib/openssl`). Never mixed: a legacy provider only loads into the OpenSSL version it was built for |
+| `libcrypt.so.1` (for MariaDB) | The system's when present; otherwise `lib/compat` (Arch and Fedora no longer install it by default) |
+
+### Tested on
+
+The Linux package was unpacked into clean containers of each distribution and
+run as an ordinary user: every binary's libraries resolve, the portable
+MariaDB starts, `setup-db.sh` loads the databases, and the login server
+listens on port 3724.
+
+| Distribution | glibc | Database set up | Login server | OpenSSL used |
+| --- | --- | --- | --- | --- |
+| Ubuntu 22.04 | 2.35 | ✅ | ✅ | system |
+| Ubuntu 24.04 | 2.39 | ✅ | ✅ | system |
+| AlmaLinux 9 | 2.34 | ✅ | ✅ | system |
+| Debian 12 | 2.36 | ✅ | ✅ | bundled |
+| Fedora 45 | 2.44 | ✅ | ✅ | bundled |
+| Arch Linux | 2.44 | ✅ | ✅ | bundled (system where `openssl-3` is installed) |
+
+The containers have no game data, so the world server was only checked to
+load (`mangosd --version`); a full run with extracted data is done on a real
+machine. The Windows package was tested in a Windows 11 VM.
+
+To make the packages yourself, see [packaging](packaging/README.md):
+`packaging/linux/build-portable.sh` needs Podman or Docker, but only to build.
+
+## Build from source (Linux)
 
 ```bash
 git clone --recurse-submodules https://github.com/nzkritik/local-classic-wow-server.git
@@ -66,8 +131,7 @@ config/apply-config.sh               # server/etc/*.conf
 ```
 
 The [realm guide](docs/server-guide.md#installing-on-a-new-machine) walks
-through each step. Prefer not to build? Each GitHub release has ready-made
-Linux and Windows packages (see [packaging](packaging/README.md)).
+through each step. Prefer not to build? See [Download and run](#download-and-run-no-build).
 
 ## Related projects
 

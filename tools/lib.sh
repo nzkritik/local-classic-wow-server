@@ -14,6 +14,8 @@ else
 fi
 mkdir -p "$ROOT"
 ROOT=$(cd "$ROOT" && pwd)
+# portable Linux package: OpenSSL fallback for the tools (see portable-env.sh)
+[ -f "$ROOT/portable-env.sh" ] && source "$ROOT/portable-env.sh"
 
 MDB=$ROOT/Database/mariadb
 DB_HOST=${DB_HOST:-127.0.0.1}

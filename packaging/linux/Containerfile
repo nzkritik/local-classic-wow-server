@@ -1,0 +1,20 @@
+# Build image for the portable Linux package (packaging/linux/build-portable.sh).
+#
+# AlmaLinux 9 has glibc 2.34, so the binaries run on Ubuntu 22.04+, Debian 12+,
+# Fedora 35+, RHEL/Alma/Rocky 9+, Arch and anything else as new. It also ships
+# what the core needs: OpenSSL 3, Boost 1.75 (linked statically) and the
+# MariaDB client library (bundled in the package's lib/).
+FROM docker.io/library/almalinux:9
+
+RUN dnf -y install dnf-plugins-core epel-release \
+ && dnf config-manager --set-enabled crb \
+ && dnf -y install \
+        gcc-toolset-14-gcc-c++ cmake make git patchelf binutils \
+        boost-devel boost-static \
+        openssl-devel mariadb-connector-c-devel \
+        zlib-devel bzip2-devel libxcrypt-compat \
+ && dnf clean all
+
+# gcc-toolset-14 (C++20) for every command run in the container
+ENV PATH=/opt/rh/gcc-toolset-14/root/usr/bin:$PATH \
+    LD_LIBRARY_PATH=/opt/rh/gcc-toolset-14/root/usr/lib64

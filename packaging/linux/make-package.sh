@@ -4,7 +4,8 @@
 #
 #   packaging/linux/make-package.sh
 #
-# SERVER_DIR picks another install than server/. The binaries need the glibc
+# SERVER_DIR picks another install than server/ (build-portable.sh sets it
+# to its AlmaLinux 9 build, which bundles lib/). The binaries need the glibc
 # of the machine that built them or newer; REQUIRES-GLIBC in the package says
 # which, and its README tells users of older systems how to build their own.
 #
@@ -26,6 +27,7 @@ done
 
 rm -rf "$PKG"; mkdir -p "$PKG/bin/tools" "$PKG/etc" "$PKG/sql"
 cp "$SRV/bin/mangosd" "$SRV/bin/realmd" "$PKG/bin/"
+[ -d "$SRV/lib" ] && cp -a "$SRV/lib" "$PKG/lib"   # bundled libraries (portable build)
 for t in ad vmap_extractor vmap_assembler MoveMapGen offmesh.txt; do cp "$SRV/bin/tools/$t" "$PKG/bin/tools/"; done
 cp "$REPO/core/contrib/extractor_scripts/config.json" "$PKG/bin/tools/config.json"
 cp "$SRV"/etc/*.conf.dist "$PKG/etc/"
@@ -35,7 +37,7 @@ cp "$REPO"/tools/{lib.sh,get-mariadb.sh,mariadb.sh,setup-db.sh,extract-data.sh} 
 cp "$HERE"/package/* "$PKG/"
 copy_licences "$PKG/LICENSES"
 release_version > "$PKG/VERSION"
-strip "$PKG/bin/mangosd" "$PKG/bin/realmd" "$PKG"/bin/tools/{ad,vmap_extractor,vmap_assembler,MoveMapGen}
+[ -n "${NO_STRIP:-}" ] || strip "$PKG/bin/mangosd" "$PKG/bin/realmd" "$PKG"/bin/tools/{ad,vmap_extractor,vmap_assembler,MoveMapGen}
 GLIBC=$(objdump -T "$PKG/bin/mangosd" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1 | cut -d_ -f2)
 echo "glibc $GLIBC or newer" > "$PKG/REQUIRES-GLIBC"
 echo "The binaries need glibc $GLIBC or newer."
