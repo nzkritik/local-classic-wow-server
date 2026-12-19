@@ -34,3 +34,31 @@ mdb_client() {
 db_up() {
     MYSQL_PWD=$DB_ROOT_PWD "$(mdb_client)" -h "$DB_HOST" -P "$DB_PORT" -u root -e 'SELECT 1' >/dev/null 2>&1
 }
+
+# Write $MDB/my.cnf for this folder. It holds absolute paths, so mariadb.sh
+# rewrites it when the server folder has been moved (or the package was
+# unzipped somewhere else); edits to the [mysqld] values are not kept then.
+write_mycnf() {
+    # A socket path must stay under about 100 characters.
+    local sock=$MDB/run/mysqld.sock
+    [ ${#sock} -lt 100 ] || sock=${XDG_RUNTIME_DIR:-/tmp}/local-classic-wow-mariadb.sock
+    mkdir -p "$MDB/run"
+    cat > "$MDB/my.cnf" <<CNF
+# Written by tools/lib.sh (write_mycnf). Only this computer can connect.
+[mysqld]
+basedir=$MDB
+datadir=$MDB/data
+socket=$sock
+pid-file=$MDB/run/mariadbd.pid
+bind-address=127.0.0.1
+port=$DB_PORT
+innodb_buffer_pool_size=1G
+max_allowed_packet=256M
+character-set-server=utf8mb3
+collation-server=utf8mb3_general_ci
+
+[client]
+socket=$sock
+port=$DB_PORT
+CNF
+}

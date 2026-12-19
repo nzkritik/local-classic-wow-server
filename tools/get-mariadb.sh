@@ -40,28 +40,7 @@ else
     rmdir "$tmp"
 fi
 
-# A socket path must stay under about 100 characters.
-SOCK=$MDB/run/mysqld.sock
-[ ${#SOCK} -lt 100 ] || SOCK=${XDG_RUNTIME_DIR:-/tmp}/local-classic-wow-mariadb.sock
-mkdir -p "$MDB/run"
-cat > "$MDB/my.cnf" <<CNF
-# Written by tools/get-mariadb.sh. Only this computer can connect.
-[mysqld]
-basedir=$MDB
-datadir=$MDB/data
-socket=$SOCK
-pid-file=$MDB/run/mariadbd.pid
-bind-address=127.0.0.1
-port=$DB_PORT
-innodb_buffer_pool_size=1G
-max_allowed_packet=256M
-character-set-server=utf8mb3
-collation-server=utf8mb3_general_ci
-
-[client]
-socket=$SOCK
-port=$DB_PORT
-CNF
+write_mycnf
 
 if [ -d "$MDB/data/mysql" ]; then
     echo "The database in $MDB/data already exists; left as it is."

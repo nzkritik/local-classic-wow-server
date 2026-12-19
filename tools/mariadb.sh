@@ -6,7 +6,9 @@
 #   tools/mariadb.sh status
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
-[ -f "$MDB/my.cnf" ] || die "No portable MariaDB in $MDB: run get-mariadb.sh first."
+[ -x "$MDB/bin/mariadbd" ] || die "No portable MariaDB in $MDB: run get-mariadb.sh first."
+# a moved folder: my.cnf still names the old one
+[ -f "$MDB/my.cnf" ] && grep -qxF "basedir=$MDB" "$MDB/my.cnf" || write_mycnf
 
 case ${1:-} in
     start)
