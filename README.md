@@ -133,6 +133,39 @@ config/apply-config.sh               # server/etc/*.conf
 The [realm guide](docs/server-guide.md#installing-on-a-new-machine) walks
 through each step. Prefer not to build? See [Download and run](#download-and-run-no-build).
 
+## ToDo
+
+- [ ] **Windows: bundle the Visual C++ runtime.** Ship `vcruntime140.dll`,
+  `vcruntime140_1.dll` and `msvcp140.dll` next to `mangosd.exe` and
+  `realmd.exe` (Microsoft allows this "app-local" deployment), so the
+  Windows package no longer needs the Redistributable installed and is as
+  self-contained as the Linux one. Needs a rebuild in the Windows VM.
+- [ ] **Windows: console options.** Today each `.bat` opens its own console
+  window. Possible options:
+  - one `Start realm.bat` that opens a single Windows Terminal window with a
+    tab (or split pane) per server via `wt.exe`, falling back to separate
+    console windows where Windows Terminal isn't installed (some Windows 10);
+  - the database run hidden in the background, since nobody types into it;
+  - a small server manager (start/stop/status, world console in the window),
+    as a Windows build of [wowadmin](https://github.com/nzkritik/wowadmin).
+- [ ] **Optional ready-made database.** A larger package variant that
+  includes MariaDB and an already-imported database (zipped data folder), so
+  the first run skips the ~400 MB download and the several-minute import.
+  MariaDB is GPL, so the variant must carry its licence and a pointer to its
+  source.
+- [ ] **Account export/import.** A tool to move an account, with its
+  characters, from one compatible server to another: for family or friends
+  who started on their own single-player copy and now want to play together
+  on one realm. Sketch:
+  - export the account (name, SRP6 salt/verifier, so the password still
+    works, GM level) and each character with `pdump write`, which the core
+    already has, into one file;
+  - import it on the other server: create the account, or offer a new name if
+    it is taken, then `pdump load` each character, which gives new GUIDs and
+    renames on name clashes;
+  - refuse servers with a different core or database version, and check
+    what `pdump` leaves out (e.g. this realm's own tables, playerbot data).
+
 ## Related projects
 
 - [wowadmin](https://github.com/nzkritik/wowadmin): a web and tmux control
