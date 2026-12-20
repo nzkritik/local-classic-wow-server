@@ -89,6 +89,7 @@ exactly:
 | `070_item_stats` | `custom_item_scale_backup` | item copies | item stats, damage, armour |
 | `075_equip_spells` | `custom_spell_scale_backup` | 293 | `spelltrigger = 1` stat auras |
 | `085_proc_spells` | `custom_proc_scale_backup` | 179 | `spelltrigger = 2` and Equip: proc triggers |
+| `160_quest_item_counts` | `custom_quest_item_backup` | 1149 quests | `ReqItemCount1-4` halved (not a spell, same rule) |
 
 No spell is in more than one of them, and 085 excludes any spell a
 `creature_template` also casts so the scaling never reaches NPCs. **Dropping a

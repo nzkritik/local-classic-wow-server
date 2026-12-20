@@ -36,6 +36,7 @@ Rate.Rest.InGame = 2
 Rate.Rest.Offline.InTavernOrCity = 2
 Rate.Rest.Offline.InWilderness = 2
 Rate.Honor = 10
+Rate.Reputation.Gain = 5
 Rate.Talent = 3.4
 
 # Class balance (core patches 0002, 0005, 0007)

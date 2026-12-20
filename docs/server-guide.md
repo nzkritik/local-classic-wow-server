@@ -38,6 +38,8 @@ class fixes so every class levels at a similar pace.
 | Weapon and defence skill | Trained by use | **Always at the maximum** for your level |
 | Starting gold | none | none |
 | Gold from kills and quests | Stock | **×3** |
+| Reputation | Stock | **×5** from kills, quests and turn-ins |
+| Items quests ask for | Stock | **Half as many**, rounded up |
 | Flight paths | Discovered one by one | **All known** from the start |
 | Action bars | One | **All four shown** |
 | Item stats | Stock | **+25%** on every item |
@@ -172,13 +174,6 @@ normal battleground window, with **Join** and **Join as Group**.
 
 Once you're queued you can go anywhere: the "enter battle" prompt finds you.
 
-### Pexi Warpwhistle, the NPC teleporter
-
-A goblin teleporter with the same menu (without the Battlegrounds section)
-stands in each of these ten towns: **Stormwind, Ironforge, Darnassus,
-Orgrimmar, Undercity, Thunder Bluff, Booty Bay, Gadgetzan, Ratchet and
-Everlook**. Pexi is free.
-
 ### Mounts and flight paths
 
 - **Riding Turtle**: +40% speed from level 1. For comparison, Travel Form is
@@ -196,7 +191,9 @@ Everlook**. Pexi is free.
 
 ## Vendors in the cities
 
-Four goblin vendors stand beside Pexi in the same ten towns. They sell copies
+Four goblin vendors stand together in ten towns: **Stormwind, Ironforge,
+Darnassus, Orgrimmar, Undercity, Thunder Bluff, Booty Bay, Gadgetzan, Ratchet
+and Everlook**. They sell copies
 of high-level gear **with every level, rank, reputation and skill requirement
 removed**:
 
@@ -239,7 +236,15 @@ of its set. They can't be disenchanted.
 - **Weapon and defence skills** are always at their maximum for your level.
 - **×3 gold** from kills, quests and other looted money (chests,
   pickpocketing); no starting gold.
+- **×5 reputation** from kills, quests and item turn-ins (losses too: killing
+  a faction's members costs five times as much standing). Battleground and
+  Silithus objective bonuses are unchanged.
 - **All four action bars** shown.
+- **Quests ask for half as many items**, rounded up (10 becomes 5, 5 becomes
+  3, a single item stays 1): drops, cloth donations, turn-ins, Darkmoon
+  tickets, all of them. Kill counts are unchanged. The quest text may still
+  quote the old number; the counter in the quest log is the real one (delete
+  the client's `WDB` folder to see it).
 - Warriors and paladins can wear **plate**, and hunters and shamans **mail**,
   from level 1.
 
@@ -575,8 +580,8 @@ these changes. Run `./apply.sh` straight afterwards.
 | --- | --- |
 | 010 | Level-free copies of Tier 2, dungeon/PvP sets and blue level 50–59 weapons (entry + 300000) |
 | 020 | The four city vendors |
-| 030 | Pexi Warpwhistle and the teleport menu |
-| 040 | Pexi and the vendors in ten towns |
+| 030 | The teleport menu (and Pexi Warpwhistle, no longer spawned) |
+| 040 | The vendors in ten towns |
 | 050 | Starting bags, hunter and warlock kits, Tier 0 set |
 | 060 | Plate and mail from level 1 |
 | 070 | +25% item stats, damage, armour and resistances |
@@ -588,6 +593,7 @@ these changes. Run `./apply.sh` straight afterwards.
 | 130 | Riding Turtle |
 | 140 | Class items, racial mounts and missed spells granted on level-up (tables `player_levelup_item`, `player_levelup_spell`) |
 | 150 | Key-locked dungeon doors unlocked (edits stock `gameobject_template` rows) |
+| 160 | Quests ask for half as many items (edits stock `quest_template` rows; backup `custom_quest_item_backup`) |
 | `oneoff/` | Deliveries of 080, 120 and 130 items to characters that existed before them |
 
 After changing 075 or 085, rebuild the client patch with
@@ -633,6 +639,7 @@ quieter log settings, is `config/mangosd.overrides`):
 | `Rate.Drop.Money` | 3 (kill loot, quest rewards, chests, pickpocketing) | 1 |
 | `Rate.Rest.InGame` / `.Offline.*` | 2 | 1 |
 | `Rate.Honor` | 10 | 1 |
+| `Rate.Reputation.Gain` | 5 (kills, quests, turn-in spells; gains and losses) | 1 |
 | `StartPlayerActionBars` | 15 (all four) | 0 |
 | `AllFlightPaths` | 1 | 0 |
 | `AlwaysMaxSkillForLevel` | 1 | 0 |
