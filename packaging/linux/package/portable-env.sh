@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the start scripts and tools. Uses the system's libraries where it
 # has them, so security updates come with the distribution, and falls back to
 # the copies in lib/ (from AlmaLinux 9) where it doesn't:

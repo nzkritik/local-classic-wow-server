@@ -27,6 +27,22 @@ The [realm guide](docs/server-guide.md) lists every difference from stock
 Warcraft 1.12.1 (build 5875) client, both to play and to extract the map data
 the server needs. This project is not affiliated with Blizzard Entertainment.
 
+## Who this is for, and the risks
+
+For people who want a private realm on their own PC or home network: solo,
+with family, or with a few friends. It is a hobby project, provided as is,
+with no warranty (see the licence).
+
+- **Not hardened for the internet.** The servers, the optional panel and
+  the website are meant for `127.0.0.1` or a trusted LAN. Exposing them to
+  the internet is your call and your risk.
+- **Change the default passwords.** The stock CMaNGOS database ships
+  accounts with well-known passwords; the
+  [realm guide](docs/server-guide.md) says how to change them.
+- **Back up before updating.** Database updates change your characters'
+  data; keep a copy of the MariaDB data folder first.
+- **Your client, your data.** You must own the client you extract from.
+
 ## What's here
 
 | Path | What |
@@ -205,10 +221,26 @@ through each step. Prefer not to build? See [Download and run](#download-and-run
   membership, friends, instance saves, playerbot settings. See wowadmin's
   README, "Accounts: export and import".
 
-## Related projects
+## Designed to work together
 
-- [wowadmin](https://github.com/nzkritik/wowadmin): a web and tmux control
-  panel that starts, stops and watches the realm.
+These repositories are built and tested as one set:
+
+| Repository | Role |
+| --- | --- |
+| [local-classic-wow-server](https://github.com/nzkritik/local-classic-wow-server) | The realm: SQL, config, tools, packaging; pins the next three as submodules |
+| [mangos-classic](https://github.com/nzkritik/mangos-classic) (branch `custom`) | CMaNGOS Classic core with this realm's commits |
+| [playerbots](https://github.com/nzkritik/playerbots) (branch `custom`) | CMaNGOS PlayerBots with this realm's commits |
+| [cmangos/classic-db](https://github.com/cmangos/classic-db) | Stock world database, at the pinned commit |
+| [wowadmin](https://github.com/nzkritik/wowadmin) | Server control panel; account export/import |
+| [wowsite](https://github.com/nzkritik/wowsite) | Realm website: sign-up and account page |
+| [wowlauncher](https://github.com/nzkritik/wowlauncher) | Client launcher |
+
+The tested combination is the realm repository at a release tag, with the
+core, PlayerBots and world-database commits that tag pins, and the latest
+commit of wowadmin, wowsite and wowlauncher. Other combinations (upstream
+CMaNGOS or PlayerBots, another branch, a different world-database revision,
+older tools) may not compile, may fail the database updates, or may behave
+differently. Mix them at your own risk.
 
 ## Licence
 

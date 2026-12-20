@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the tools in this folder; sourced, not run.
 #
 # ROOT is the server folder: bin/, etc/, Database/. In a source checkout that

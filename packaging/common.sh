@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the packaging scripts; sourced, not run.
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
