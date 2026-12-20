@@ -16,13 +16,13 @@ shutdown_timeout = 300
 autostart = false
 
 [branding]
-title        = "Local Classic — Server Control"
+title        = "Local Classic WoW - Server Control"
 console_hint = "server info    (↑/↓ for history — sent to the world console)"
 [branding.theme]
 accent = "#6fbf73"
 
 [realm]
-name         = "Local Classic"
+name         = "Local Classic WoW"
 id           = 1
 realm_port   = 3724
 world_port   = 8085
@@ -116,3 +116,14 @@ firewall_hint  = "sudo wowadmin/tools/install-firewall-helper.sh --ports {ports}
 # firewall_open   = ["sudo", "-n", "/usr/local/sbin/wowadmin-firewall", "open"]
 # firewall_close  = ["sudo", "-n", "/usr/local/sbin/wowadmin-firewall", "close"]
 # firewall_status = ["/usr/local/sbin/wowadmin-firewall", "status"]
+
+# Accounts card: export an account and its characters to a .wowacct file, and
+# import one (also `wowadmin --export NAME` / `--import FILE`). Exports go to
+# wowadmin's state folder, outside this package, so they survive an uninstall.
+[transfer]
+enabled       = true
+realmd_db     = "classicrealmd"
+characters_db = "classiccharacters"
+realm_id      = 1
+bot_pattern   = "${bot_pattern}"
+server        = "world"

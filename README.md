@@ -194,18 +194,16 @@ through each step. Prefer not to build? See [Download and run](#download-and-run
   the first run skips the ~400 MB download and the several-minute import.
   MariaDB is GPL, so the variant must carry its licence and a pointer to its
   source.
-- [ ] **Account export/import.** A tool to move an account, with its
-  characters, from one compatible server to another: for family or friends
-  who started on their own single-player copy and now want to play together
-  on one realm. Sketch:
-  - export the account (name, SRP6 salt/verifier, so the password still
-    works, GM level) and each character with `pdump write`, which the core
-    already has, into one file;
-  - import it on the other server: create the account, or offer a new name if
-    it is taken, then `pdump load` each character, which gives new GUIDs and
-    renames on name clashes;
-  - refuse servers with a different core or database version, and check
-    what `pdump` leaves out (e.g. this realm's own tables, playerbot data).
+- [x] **Account export/import.** Done in the bundled wowadmin panel: the
+  Accounts card (and `wowadmin --export NAME` / `--import FILE`) moves an
+  account with its characters between compatible servers, for family or
+  friends who started on their own copy and want to play together on one
+  realm. It uses the core's `pdump write`/`pdump load`, keeps the password
+  (SRP6 salt/verifier), and on a clash offers a new account name, adding to
+  the existing account, or overwrite with a backup first. A dump from a
+  different database version is refused by the core. Not carried over: guild
+  membership, friends, instance saves, playerbot settings. See wowadmin's
+  README, "Accounts: export and import".
 
 ## Related projects
 
