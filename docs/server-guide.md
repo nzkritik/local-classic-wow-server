@@ -124,9 +124,10 @@ their backpack.
 
 Right-click it to open a teleport menu, which your own character "speaks".
 It has unlimited uses, no cooldown and no cast time. Every destination shows
-its recommended levels, e.g. *Goldshire (1-10)* or *Scholomance (58-60)*: the
-surrounding zone's range for towns, the instance's usual range for dungeons and
-raids, and the starting zone's for capitals.
+its recommended levels, e.g. *Goldshire (1-10)* or *Scholomance (58-60, 10-man)*:
+the surrounding zone's range for towns, the instance's usual range for dungeons and
+raids, and the starting zone's for capitals. Dungeons and raids also show how many
+players they take on this realm.
 
 | Section | Destinations |
 | --- | --- |
