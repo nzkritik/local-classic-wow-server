@@ -64,7 +64,7 @@ CREATE TEMPORARY TABLE tp (
     menu  INT NOT NULL,
     idx   INT NOT NULL,
     label VARCHAR(64) NOT NULL,
-    levels VARCHAR(8) NOT NULL,  -- recommended levels, shown after the label
+    levels VARCHAR(16) NOT NULL, -- recommended levels, plus the player cap (170) for instances
     tele  VARCHAR(64) NOT NULL,
     side  CHAR(1) NOT NULL DEFAULT ''
 ) DEFAULT CHARSET = utf8mb3 COLLATE = utf8mb3_uca1400_ai_ci;  -- game_tele.name's collation; the database default differs and the join would fail
@@ -135,32 +135,32 @@ INSERT INTO tp (menu, idx, label, levels, tele, side) VALUES
     (61004, 22, 'Valormok',               '45-55', 'Valormok',              'H'),
     (61004, 23, 'Zoram''gar Outpost',     '18-30', 'Zoram''garOutpost',     'H'),
     -- dungeon entrances; the two inside a capital are for that side only
-    (61005,  0, 'Ragefire Chasm',                  '13-18', 'RagefireChasm',     'H'),
-    (61005,  1, 'The Deadmines',                   '17-26', 'TheDeadmines',      ''),
-    (61005,  2, 'Wailing Caverns',                 '17-24', 'WailingCaverns',    ''),
-    (61005,  3, 'Shadowfang Keep',                 '22-30', 'ShadowFangKeep',    ''),
-    (61005,  4, 'Blackfathom Deeps',               '24-32', 'BlackfathomDeeps',  ''),
-    (61005,  5, 'The Stockade',                    '24-32', 'TheStockades',      'A'),
-    (61005,  6, 'Gnomeregan',                      '29-38', 'Gnomeregan',        ''),
-    (61005,  7, 'Razorfen Kraul',                  '29-38', 'RazorfenKraul',     ''),
-    (61005,  8, 'Scarlet Monastery',               '34-45', 'ScarletMonastery',  ''),
+    (61005,  0, 'Ragefire Chasm',                      '13-18, 15-man',  'RagefireChasm',         'H'),
+    (61005,  1, 'The Deadmines',                       '17-26, 15-man',  'TheDeadmines',          ''),
+    (61005,  2, 'Wailing Caverns',                     '17-24, 15-man',  'WailingCaverns',        ''),
+    (61005,  3, 'Shadowfang Keep',                     '22-30, 15-man',  'ShadowFangKeep',        ''),
+    (61005,  4, 'Blackfathom Deeps',                   '24-32, 15-man',  'BlackfathomDeeps',      ''),
+    (61005,  5, 'The Stockade',                        '24-32, 15-man',  'TheStockades',          'A'),
+    (61005,  6, 'Gnomeregan',                          '29-38, 15-man',  'Gnomeregan',            ''),
+    (61005,  7, 'Razorfen Kraul',                      '29-38, 15-man',  'RazorfenKraul',         ''),
+    (61005,  8, 'Scarlet Monastery',                   '34-45, 15-man',  'ScarletMonastery',      ''),
     -- dungeon entrances, second half
-    (61008,  0, 'Razorfen Downs',                  '37-46', 'RazorfenDowns',     ''),
-    (61008,  1, 'Uldaman',                         '41-51', 'Uldaman',           ''),
-    (61008,  2, 'Zul''Farrak',                     '44-54', 'Zul''Farrak',       ''),
-    (61008,  3, 'Maraudon',                        '46-55', 'Maraudon',          ''),
-    (61008,  4, 'Sunken Temple',                   '50-56', 'TheSunkenTemple',   ''),
-    (61008,  5, 'Blackrock Mountain (BRD, BRS)',   '52-60', 'BlackrockMountain', ''),
-    (61008,  6, 'Dire Maul',                       '55-60', 'DireMaulNorth',     ''),
-    (61008,  7, 'Scholomance',                     '58-60', 'Scholomance',       ''),
-    (61008,  8, 'Stratholme',                      '58-60', 'Stratholme',        ''),
+    (61008,  0, 'Razorfen Downs',                      '37-46, 15-man',  'RazorfenDowns',         ''),
+    (61008,  1, 'Uldaman',                             '41-51, 15-man',  'Uldaman',               ''),
+    (61008,  2, 'Zul''Farrak',                         '44-54, 15-man',  'Zul''Farrak',           ''),
+    (61008,  3, 'Maraudon',                            '46-55, 15-man',  'Maraudon',              ''),
+    (61008,  4, 'Sunken Temple',                       '50-56, 15-man',  'TheSunkenTemple',       ''),
+    (61008,  5, 'Blackrock Mountain (BRD 10, BRS 15)', '52-60',          'BlackrockMountain',     ''),
+    (61008,  6, 'Dire Maul',                           '55-60, 10-man',  'DireMaulNorth',         ''),
+    (61008,  7, 'Scholomance',                         '58-60, 10-man',  'Scholomance',           ''),
+    (61008,  8, 'Stratholme',                          '58-60, 10-man',  'Stratholme',            ''),
     -- raid entrances
-    (61006,  0, 'Blackrock Mountain (MC, BWL)',    '60',    'BlackrockMountain',     ''),
-    (61006,  1, 'Onyxia''s Lair',                  '60',    'Onyxia''sLair',         ''),
-    (61006,  2, 'Zul''Gurub',                      '60',    'Zul''Gurub',            ''),
-    (61006,  3, 'Ruins of Ahn''Qiraj',             '60',    'TheRuinsOfAhn''Qiraj',  ''),
-    (61006,  4, 'Temple of Ahn''Qiraj',            '60',    'TheTempleOfAhn''Qiraj', ''),
-    (61006,  5, 'Naxxramas',                       '60',    'Naxxramas',             '');
+    (61006,  0, 'Blackrock Mountain (MC, BWL)',        '60, 40-man',     'BlackrockMountain',     ''),
+    (61006,  1, 'Onyxia''s Lair',                      '60, 40-man',     'Onyxia''sLair',         ''),
+    (61006,  2, 'Zul''Gurub',                          '60, 25-man',     'Zul''Gurub',            ''),
+    (61006,  3, 'Ruins of Ahn''Qiraj',                 '60, 25-man',     'TheRuinsOfAhn''Qiraj',  ''),
+    (61006,  4, 'Temple of Ahn''Qiraj',                '60, 40-man',     'TheTempleOfAhn''Qiraj', ''),
+    (61006,  5, 'Naxxramas',                           '60, 40-man',     'Naxxramas',             '');
 
 -- one teleport script per destination: id 6100000 + section * 100 + position
 INSERT INTO dbscripts_on_gossip (id, delay, priority, command, datalong, datalong2, datalong3, buddy_entry, search_radius,
