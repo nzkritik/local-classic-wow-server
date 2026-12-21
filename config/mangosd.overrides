@@ -24,8 +24,10 @@ LearnRidingOnLevelUp = 1
 GrantItemsOnLevelUp = 1
 LevelUpRewardsOnLogin = 1
 
-# Instances (core patch 0010)
+# Instances (core patch 0010). Quests count in raid groups, which the
+# raised dungeon caps (sql/170) need.
 Instance.IgnoreAttunement = 1
+Quests.IgnoreRaid = 1
 
 # Rates
 Rate.Drop.Money = 3

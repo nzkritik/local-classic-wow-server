@@ -52,7 +52,7 @@ with no warranty (see the licence).
 | `world-db/` | Submodule: the stock world database, [cmangos/classic-db](https://github.com/cmangos/classic-db), unchanged |
 | `sql/` | This realm's database changes: numbered, idempotent scripts, each with a reverse |
 | `config/` | This realm's server settings, applied over the stock `.conf.dist` files |
-| `client/` | Builds the client patch (`patch-3.MPQ`) from your own client data; addon notes |
+| `client/` | Builds the client patch (`patch-3.MPQ`) from your own client data; the PCP bot-control addon and addon notes |
 | `patches/` | The core commits as patch files, for applying to another CMaNGOS checkout |
 | `docs/` | Realm guide, playerbots guide, item mechanics, teleport gazetteer |
 | `tools/` | Portable MariaDB, database setup, game-data extraction, repository checks |

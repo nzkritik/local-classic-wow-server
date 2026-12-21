@@ -3,3 +3,6 @@
 AiPlayerbot.MinRandomBots = 800
 AiPlayerbot.MaxRandomBots = 800
 AiPlayerbot.PerfMonEnabled = 0
+
+# Any account may summon its bots from anywhere, not only GM accounts.
+AiPlayerbot.NonGmFreeSummon = 1

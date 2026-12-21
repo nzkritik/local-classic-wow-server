@@ -144,7 +144,7 @@ which has buttons for most of the chat commands above.
 | `NonCombatStrategies` | `+return,+delayed roll` (default) | Out-of-combat setup of your alts and of followers (section 6) |
 | `CombatStrategies` | (empty, default) | Combat setup of your alts and followers; unlike the random-bot setup it keeps `threat` |
 | `RandomBotTimedLogout` | 1 (default) | Needed for `.bot release` to keep a released bot logged out |
-| `NonGmFreeSummon` | 0 (default) | Lets non-GM players summon bots — including recruits — without a meeting stone |
+| `NonGmFreeSummon` | 1 (default 0) | Lets non-GM players summon bots — including recruits — from anywhere, not only at a meeting stone |
 | `SelfBotLevel` | GM only (default) | Who can use `.bot self` |
 | `BotCheats` | `taxi,item,breath` (default) | What random bots may cheat on |
 
@@ -202,19 +202,20 @@ talents and may come out as the other spec.
 
 ## 7. PCP and FillRaidBots addons
 
-Both go in the client's `Interface/AddOns`, then `/reload`. They aren't
-published yet (see [client/addons](../client/addons/README.md)). Both were written for VMaNGOS
-`.partybot`, which this core doesn't have, and are ported to the commands
-above.
+PCP is in this repository, in [client/addons/PCP](../client/addons/PCP/README.md);
+FillRaidBots isn't published yet (see [client/addons](../client/addons/README.md)).
+Each goes in the client's `Interface/AddOns`, then `/reload`. Both were written
+for VMaNGOS `.partybot`, which this core doesn't have, and are ported to the
+commands above.
 
-**PCP 1.6.0** — `/pcp` or the minimap button.
+**PCP 1.7.0** — `/pcp` or the minimap button. Every button is described in its [README](../client/addons/PCP/README.md).
 
 | Button | Sends |
 | --- | --- |
 | Add Tank / Healer / DPS | `.bot recruit role=…` |
 | Add PartyBot (class + role) | `.bot recruit class=… role=…` (gender ignored) |
-| Clone | `.bot recruit like=<target>` |
 | Remove | `.bot release <target>` |
+| Summon | `summon` whispered to the targeted group bot; otherwise `summon` in party or raid chat (every bot). A bot that may not enter your dungeon whispers why |
 | Come / Move / Stay, all or by role | `follow` / `follow` / `stay` in party or raid chat, with `@tank` `@heal` `@melee` `@ranged` |
 | Start / Stop | `co -passive` + `attack` / `co +passive` + `follow` |
 | Pause / Unpause (target), Pause All / Unpause All | `co +passive` + `stay` / `co -passive` + `follow` |

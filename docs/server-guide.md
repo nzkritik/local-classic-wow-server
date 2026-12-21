@@ -161,6 +161,13 @@ Still in place: the stock minimum level at each entrance (raids 50, for
 example), raid groups for raids, and keys for side content inside a dungeon
 (prison cells, coffers, Dire Maul's Gordok doors).
 
+Every dungeon takes 5 more players than stock, and so do the 20-man raids:
+Blackrock Depths, Scholomance, Stratholme and Dire Maul take 10, every other
+dungeon (Blackrock Spire included) 15, Zul'Gurub and Ruins of Ahn'Qiraj 25. The
+40-man raids stay at 40. More than 5 needs a raid group; quests still count in
+one (`Quests.IgnoreRaid = 1`, stock 0: quest kills and quest loot were ignored
+in raid groups).
+
 ### Battlegrounds from anywhere
 
 In the teleporter's **Battlegrounds** section, pick a battleground to get the
@@ -594,6 +601,7 @@ these changes. Run `./apply.sh` straight afterwards.
 | 140 | Class items, racial mounts and missed spells granted on level-up (tables `player_levelup_item`, `player_levelup_spell`) |
 | 150 | Key-locked dungeon doors unlocked (edits stock `gameobject_template` rows) |
 | 160 | Quests ask for half as many items (edits stock `quest_template` rows; backup `custom_quest_item_backup`) |
+| 170 | Dungeon and 20-man raid player caps +5 (edits stock `instance_template` rows) |
 | `oneoff/` | Deliveries of 080, 120 and 130 items to characters that existed before them |
 
 After changing 075 or 085, rebuild the client patch with
@@ -646,6 +654,7 @@ quieter log settings, is `config/mangosd.overrides`):
 | `LearnSpellsOnLevelUp` | 1 | 0 |
 | `LearnRidingOnLevelUp` / `GrantItemsOnLevelUp` / `LevelUpRewardsOnLogin` | 1 | 0 |
 | `Instance.IgnoreAttunement` | 1 | 0 |
+| `Quests.IgnoreRaid` | 1 (quests count in raid groups, which the raised dungeon caps need) | 0 |
 | `Rate.ClassSpell.Damage` / `.Healing` / `.Buffs` | 1.1 | 1 |
 | `PlayerSpellPower.LowLevelPenalty` | 0 | 1 |
 | `CasterLevelBonus.Damage` / `.Healing` | 1 | 0 |
@@ -653,8 +662,10 @@ quieter log settings, is `config/mangosd.overrides`):
 | `CasterLevelBonus.Classes` | 1490 (priest, mage, warlock, druid, paladin, shaman) | 400 |
 | `FeralWeaponDamage` | 1 | 0 |
 
-`aiplayerbot.conf` runs 800 random bots (stock: 1000). Logging is turned down so
-the console stays readable.
+`aiplayerbot.conf` runs 800 random bots (stock: 1000), and
+`AiPlayerbot.NonGmFreeSummon = 1` lets any account summon its bots from anywhere
+(stock: only GM accounts, or next to a meeting stone or innkeeper). Logging is
+turned down so the console stays readable.
 
 Every setting is described in `server/etc/mangosd.conf.dist`. To tune a
 value, change it in `config/mangosd.overrides`, run `config/apply-config.sh`
