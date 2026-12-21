@@ -4,7 +4,7 @@
 ## Notes-zhCN: PartyBot Control Panel for the SoloCraft server.
 ## Author: Leontiesh (Edited by Solo for SoloCraft.org) (re-edited by pumpan) (CMaNGOS playerbots port)
 ## DefaultState: Enabled
-## Version: 1.6.0
+## Version: 1.7.0
 ## SavedVariables: PCPButtonPosition
 
 PCP.lua

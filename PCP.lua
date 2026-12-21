@@ -488,6 +488,20 @@ function SubPartyBotStayAll()
 	PCP_Order("stay")
 end
 
+-- Summon: the targeted bot in your group, or, with no such target, every bot
+-- in the party or raid, to where you stand. Instant from anywhere on a GM
+-- account or with AiPlayerbot.NonGmFreeSummon = 1 (this realm's setting);
+-- otherwise it needs a meeting stone. A bot that may not enter your dungeon
+-- (full, boss fight, level, saved elsewhere) whispers why.
+function SubPartyBotSummon()
+	if UnitIsPlayer("target") and not UnitIsUnit("target", "player")
+		and (UnitInParty("target") or UnitInRaid("target")) then
+		SendChatMessage("summon", "WHISPER", nil, UnitName("target"))
+	else
+		PCP_Order("summon")
+	end
+end
+
 AddClass = "warrior"
 ClassItr = 1
 function SetClassADD()

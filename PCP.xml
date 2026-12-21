@@ -121,7 +121,7 @@
 					</Anchors>
 				</FontString>
 
-				<FontString name="version" inherits="GameFontHighlightSmallOutline" text="v1.6.0">
+				<FontString name="version" inherits="GameFontHighlightSmallOutline" text="v1.7.0">
 					<Size x="220" y="20" />
 					<Anchors>
 						<Anchor point="CENTER" relativePoint="BOTTOMRIGHT">
@@ -695,11 +695,11 @@
 			</Button>
 			
 						<Button name="PartyBotStayAll" inherits="UIPanelButtonTemplate" text="Stay All">
-				<Size x="100" y="28" />
+				<Size x="65" y="28" />
 				<Anchors>
 					<Anchor  point="TOP">
 						<Offset>
-							<AbsDimension x="-50" y="-326" />
+							<AbsDimension x="-65" y="-326" />
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -710,12 +710,28 @@
 				</Scripts>
 			</Button>
 
-			<Button name="PartyBotMoveAll" inherits="UIPanelButtonTemplate" text="Move All">
-				<Size x="100" y="28" />
+			<Button name="PartyBotSummon" inherits="UIPanelButtonTemplate" text="Summon">
+				<Size x="65" y="28" />
 				<Anchors>
 					<Anchor  point="TOP">
 						<Offset>
-							<AbsDimension x="50" y="-326" />
+							<AbsDimension x="0" y="-326" />
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnClick>
+						SubPartyBotSummon();
+					</OnClick>
+				</Scripts>
+			</Button>
+
+			<Button name="PartyBotMoveAll" inherits="UIPanelButtonTemplate" text="Move All">
+				<Size x="65" y="28" />
+				<Anchors>
+					<Anchor  point="TOP">
+						<Offset>
+							<AbsDimension x="65" y="-326" />
 						</Offset>
 					</Anchor>
 				</Anchors>
