@@ -17,9 +17,12 @@
 -- No longer spawned (since 18 October 2026): the menu is opened by 120's Pocket
 -- Teleporter, which needs this creature and its gossip menu to stay. Reverse: reverse/030_teleporter.sql
 
-DELETE FROM gossip_menu_option  WHERE menu_id BETWEEN 61000 AND 61999;
-DELETE FROM gossip_menu         WHERE entry   BETWEEN 61000 AND 61999;
-DELETE FROM npc_text            WHERE ID      BETWEEN 1600000 AND 1609999;
+-- 120 owns menu 61007, the root's option 7 ("Battlegrounds") and text 1600002;
+-- they are left alone so this script can be re-run without wiping them.
+DELETE FROM gossip_menu_option  WHERE menu_id BETWEEN 61000 AND 61999
+                                  AND menu_id <> 61007 AND NOT (menu_id = 61000 AND id = 7);
+DELETE FROM gossip_menu         WHERE entry   BETWEEN 61000 AND 61999 AND entry <> 61007;
+DELETE FROM npc_text            WHERE ID      BETWEEN 1600000 AND 1609999 AND ID <> 1600002;
 DELETE FROM dbscripts_on_gossip WHERE id      BETWEEN 6100000 AND 6199999;
 DELETE FROM creature_template   WHERE Entry = 2510005;
 

@@ -60,8 +60,8 @@
 --     whose list the menu just showed, and not while dead, in combat, flying or
 --     already in a battleground (core commit "Gossip: Battleground lists from
 --     a self gossip menu").
--- 030 deletes everything in 61000-61999 and npc_text 1600000-1609999, so after
--- running 030 on its own, run this script again.
+-- 030 clears 61000-61999 and npc_text 1600000-1609999 but skips the rows this
+-- script owns, so re-running 030 on its own keeps the Battlegrounds menu.
 --
 -- Reverse: reverse/120_pocket_teleporter.sql
 
