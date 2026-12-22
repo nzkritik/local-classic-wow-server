@@ -1,0 +1,8 @@
+## Interface: 11200
+## Title: Alt Self Cast
+## Notes: Alt-click an action button to cast on yourself, whatever you have targeted.
+## Author: nzkritik
+## Version: 1.0.0
+## DefaultState: Enabled
+
+AltSelfCast.lua

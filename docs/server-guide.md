@@ -473,8 +473,10 @@ characters are created. Then, in the world console:
 
 - Create your account: `account create NAME PASSWORD`. For a game master,
   add `account set gmlevel NAME 3`.
-- **Change the passwords** of the installer's default accounts
-  (`ADMINISTRATOR`, `GAMEMASTER`, `MODERATOR`, `PLAYER`), or set
+- **Remove the installer's default accounts** (`ADMINISTRATOR`, `GAMEMASTER`,
+  `MODERATOR`, `PLAYER`; each password is the account's name) with
+  `account delete NAME`, or change their passwords with
+  `account set password NAME NEWPASS NEWPASS`. Or set
   `BindIP = "127.0.0.1"` in both `.conf` files so no other machine can reach
   the servers.
 
@@ -649,7 +651,7 @@ quieter log settings, is `config/mangosd.overrides`):
 | `Rate.Rest.InGame` / `.Offline.*` | 2 | 1 |
 | `Rate.Honor` | 10 | 1 |
 | `Rate.Reputation.Gain` | 5 (kills, quests, turn-in spells; gains and losses) | 1 |
-| `StartPlayerActionBars` | 15 (all four) | 0 |
+| `StartPlayerActionBars` | 15 (all four; empty slots only show with the client's Always Show ActionBars, which the RealmDefaults addon turns on) | 0 |
 | `AllFlightPaths` | 1 | 0 |
 | `AlwaysMaxSkillForLevel` | 1 | 0 |
 | `LearnSpellsOnLevelUp` | 1 | 0 |

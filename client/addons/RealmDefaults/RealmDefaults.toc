@@ -1,0 +1,9 @@
+## Interface: 11200
+## Title: Realm Defaults
+## Notes: Turns on instant quest text and the empty action bar slots, once per account.
+## Author: nzkritik
+## Version: 1.0.0
+## DefaultState: Enabled
+## SavedVariables: RealmDefaults_Applied
+
+RealmDefaults.lua
